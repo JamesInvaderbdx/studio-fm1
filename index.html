@@ -161,6 +161,13 @@
   <button class="plain" id="aCopier" title="glisse sur une ligne de la grille (souris ou doigt) pour choisir des pas, ou appui long sur son nom pour toute la ligne, puis Copier (Ctrl+C)">Copier</button>
   <button class="plain" id="aColler" title="clic droit ou appui long sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
   <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK, ou les pas choisis)">Tout effacer</button>
+  <span class="grp" id="morceaux"><span class="l">Morceau</span><select id="mSel" title="tes morceaux gardés dans ce navigateur" style="max-width:150px"></select>
+    <button class="plain" id="mOuvrir" title="remplace la grille, le tempo et les sections par ce morceau (↶ Annuler ramène la grille d'avant)">Ouvrir</button>
+    <button class="plain" id="mEnr" title="garde la grille, le tempo et les sections A à D sous un nom">Enregistrer</button>
+    <button class="plain" id="mSuppr" title="oublie ce morceau">✕</button>
+    <button class="plain" id="mFichier" title="télécharge le morceau dans un fichier (pour le garder ailleurs ou le passer sur un autre appareil)">⤓ Fichier</button>
+    <button class="plain" id="mCharger" title="ouvre un morceau depuis un fichier téléchargé avant">⤒ Charger</button>
+    <input type="file" id="mFile" accept=".json,application/json" hidden></span>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
 </section>
@@ -974,6 +981,66 @@ function annuler() {
   log(`Annulé${U.pile.length ? ` · encore ${U.pile.length} retour${U.pile.length > 1 ? "s" : ""} possible${U.pile.length > 1 ? "s" : ""}` : ""}`);
 }
 $("aAnnuler").onclick = annuler;
+
+/* ---- Morceaux: the grid, the tempo and the sections A-D, kept under a name in this browser, or in a file ---- */
+const MORC = JSON.parse(localStorage.getItem("fm1morceaux") || "{}");
+let morcCourant = localStorage.getItem("fm1morceau") || "";
+function morceauActuel() { return JSON.parse(JSON.stringify({ version: 1, bpm: A.bpm, grille: { len: A.len, P, lanes: D.lanes, grid: D.grid }, sections: SECT_A })); }
+function morceauValide(m) {
+  const g = m && m.grille;
+  return g && [16, 32, 64].includes(g.len) && g.P && [0, 1, 2].every((ch) => okP(g.P[ch])) && Array.isArray(g.lanes) && Array.isArray(g.grid) && g.lanes.length === g.grid.length;
+}
+function morcGarder() { try { localStorage.setItem("fm1morceaux", JSON.stringify(MORC)); localStorage.setItem("fm1morceau", morcCourant); return true; } catch (e) { log("Plus de place dans le navigateur : télécharge des morceaux en fichier et supprime-en"); return false; } }
+function renderMorceaux() {
+  const sel = $("mSel"); sel.replaceChildren();
+  const noms = Object.keys(MORC).sort((a, b) => a.localeCompare(b, "fr"));
+  if (!noms.length) sel.append(new Option("— aucun —", ""));
+  for (const n of noms) sel.append(new Option(n, n));
+  sel.value = noms.includes(morcCourant) ? morcCourant : noms[0] || "";
+}
+function appliquerMorceau(m, nom) {
+  aaronSilence(); A.play = false;
+  const g = m.grille;
+  for (const ch of [0, 1, 2]) P[ch] = g.P[ch];
+  D.lanes = g.lanes.map((l) => ({ nom: l.nom || nomBat(l.n), n: l.n })); D.grid = g.grid.map((r) => Array.from({ length: MAXP }, (_, i) => !!r[i]));
+  A.len = g.len; A.curseur %= A.len; A.sel = null;
+  if (m.bpm) A.bpm = Math.max(40, Math.min(240, +m.bpm || 100));
+  for (const k of Object.keys(SECT_A)) delete SECT_A[k];
+  Object.assign(SECT_A, m.sections || {}); localStorage.setItem("fm1sections", JSON.stringify(SECT_A));
+  morcCourant = nom; morcGarder(); renderMorceaux(); renderA(); save();
+}
+$("mEnr").onclick = () => {
+  const nom = (prompt("Nom du morceau :", morcCourant) || "").trim(); if (!nom) return;
+  if (MORC[nom] && nom !== morcCourant && !confirm(`« ${nom} » existe déjà : le remplacer ?`)) return;
+  MORC[nom] = morceauActuel(); morcCourant = nom;
+  if (morcGarder()) { renderMorceaux(); log(`Morceau « ${nom} » enregistré`); }
+};
+$("mOuvrir").onclick = () => {
+  const nom = $("mSel").value; if (!nom || !MORC[nom]) return log("Ouvrir : aucun morceau enregistré");
+  appliquerMorceau(MORC[nom], nom); log(`Morceau « ${nom} » ouvert · ↶ Annuler ramène la grille d'avant`);
+};
+$("mSuppr").onclick = () => {
+  const nom = $("mSel").value; if (!nom || !confirm(`Oublier le morceau « ${nom} » ?`)) return;
+  delete MORC[nom]; if (morcCourant === nom) morcCourant = ""; morcGarder(); renderMorceaux(); log(`Morceau « ${nom} » oublié`);
+};
+$("mFichier").onclick = () => {
+  const nom = morcCourant || "morceau";
+  const blob = new Blob([JSON.stringify({ nom, ...morceauActuel() }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `Studio FM-1 - ${nom.replace(/[^\p{L}\p{N} ._-]/gu, "")}.json`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000); log(`Fichier téléchargé : ${a.download}`);
+};
+$("mCharger").onclick = () => $("mFile").click();
+$("mFile").onchange = async () => {
+  const f = $("mFile").files[0]; $("mFile").value = ""; if (!f) return;
+  try {
+    const m = JSON.parse(await f.text()); if (!morceauValide(m)) throw new Error("ce n'est pas un morceau de Studio FM-1");
+    const nom = (m.nom || f.name.replace(/\.json$/i, "")).trim() || "morceau";
+    MORC[nom] = { version: 1, bpm: m.bpm, grille: m.grille, sections: m.sections || {} };
+    appliquerMorceau(MORC[nom], nom); log(`Morceau « ${nom} » chargé depuis le fichier et gardé dans la liste`);
+  } catch (e) { log("Charger : " + e.message); }
+};
+renderMorceaux();
 function effacerSelection() {
   if (!A.sel) { log("Effacer la sélection : choisis d'abord des pas (glisser, ou appui long sur le nom d'une ligne)"); return; }
   const { l, a, b } = A.sel;
