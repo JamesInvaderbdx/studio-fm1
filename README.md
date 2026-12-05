@@ -2,6 +2,8 @@
 
 Une page web qui transforme un **M-VAVE FM-1** sous firmware **[SLOOP](https://github.com/isod89/sloop-fm1)** en petit studio, joué avec un **Akai MPK mini mk3** et un **SMC-PAD**. Tout passe par le navigateur (Web MIDI) : rien à installer, aucun câble entre les appareils.
 
+**Essayer en ligne : https://jamesinvaderbdx.github.io/studio-fm1/** (Chrome ou Edge, sur ordinateur ou Android ; aucun serveur à lancer).
+
 *English summary at the bottom.*
 
 ## Ce que ça fait
@@ -27,6 +29,8 @@ FM-1 ──────USB──> ordinateur : son (carte son USB) + ses notes (
 ```
 
 ## Installation
+
+Le plus simple : ouvrir la version en ligne ci-dessus. Pour la faire tourner chez soi :
 
 1. Brancher le FM-1, le MPK mini et le SMC-PAD en USB.
 2. Dans ce dossier, lancer un petit serveur web :
@@ -98,4 +102,4 @@ A browser page (Web MIDI, no install) that turns an **M-VAVE FM-1** running the 
 
 Features: MPK keys and pads play the FM-1 tracks and drums; the page is the FM-1's MIDI clock (MPK knob K3 = tempo, 40 to 240 BPM); SMC-PAD pads 1 to 4 play sections A to D on tap and store the current loop on hold (SysEx, works while playing); a step grid recorder ("Mode Aaron"); SMC-PAD knobs for sound and a small mixer; MIDI learn for the page's buttons; oscilloscope, spectrum and spectrogram pages.
 
-Run `python -m http.server 8790` in this folder and open http://127.0.0.1:8790/ in Chrome or Edge, allowing MIDI with SysEx. On the FM-1 set GLO › SYSTEM › SYNC = USB, CLOCK OUT off, GLO › MIDI 2 › IN = NOTES, and track channels 1, 2, 3 and 10 (drums). The interface is in French.
+Try it online at https://jamesinvaderbdx.github.io/studio-fm1/ (Chrome or Edge, desktop or Android), or run `python -m http.server 8790` in this folder and open http://127.0.0.1:8790/ in Chrome or Edge, allowing MIDI with SysEx. On the FM-1 set GLO › SYSTEM › SYNC = USB, CLOCK OUT off, GLO › MIDI 2 › IN = NOTES, and track channels 1, 2, 3 and 10 (drums). The interface is in French.
