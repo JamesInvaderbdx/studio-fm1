@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clavier FM-1</title>
+<style>
+  :root { --bg:#0d0f12; --card:#161a20; --line:#262c35; --fg:#e8ecf1; --dim:#8a94a3; --acc:#f5b82e; --ok:#46c37b; --bad:#e5534b;
+          --t1:#3d8bff; --t2:#46c37b; --t3:#f5d02e; --t4:#ff8a2a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.35 system-ui, "Segoe UI", sans-serif; display:flex; flex-direction:column; overflow:hidden; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--card); }
+  h1 { font-size:17px; margin:0; letter-spacing:.02em; white-space:nowrap; }
+  h1 small { color:var(--dim); font-weight:400; font-size:13px; margin-left:6px; }
+  .grp { display:flex; align-items:center; gap:6px; }
+  .grp > span.l { color:var(--dim); font-size:12px; }
+  select { background:#0f1318; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 6px; font:inherit; max-width:200px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--fg); border:0; border-right:1px solid var(--line); padding:6px 11px; font:inherit; cursor:pointer; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:var(--acc); color:#111; font-weight:600; }
+  .seg button:hover:not(.on) { background:#1e242c; }
+  button.plain { background:#1e242c; color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:6px 11px; font:inherit; cursor:pointer; }
+  button.plain:hover { background:#262d37; }
+  button.warn { border-color:#5a2a27; color:#ffb4ae; }
+  .val { min-width:30px; text-align:center; font-variant-numeric:tabular-nums; font-weight:600; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--bad); margin-right:5px; vertical-align:0; }
+  .dot.ok { background:var(--ok); } .dot.blink { background:var(--acc); }
+  #last { font:12px ui-monospace, Consolas, monospace; color:var(--dim); margin-left:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:520px; }
+
+  #aaron { display:none; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:8px 14px; background:#1a1508; border-bottom:1px solid #4a3a12; }
+  body.aaron #aaron { display:flex; }
+  #aaron .titre { font-weight:700; color:var(--acc); letter-spacing:.02em; }
+  #aaron .seg button { padding:5px 10px; font-size:13px; }
+  #aaron input[type=range] { width:90px; accent-color:var(--acc); }
+  #aaron button.transport { width:44px; font-size:15px; padding:5px 0; text-align:center; }   /* fixed width: ▶ / ⏸ never moves the bar */
+  #aaron button#aPlay.on { background:var(--ok); border-color:var(--ok); color:#111; }
+  #aaron button.rec.on { background:var(--bad); border-color:var(--bad); color:#fff; font-weight:700; }
+  #aGrille { flex:1 1 100%; display:grid; grid-template-columns:150px repeat(16, minmax(0, 1fr)); gap:3px; }
+  #aGrille .lane { font:600 12px system-ui; color:var(--fg); background:#0f1318; border:1px solid var(--line); border-radius:6px; padding:0 8px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none; min-height:22px; }
+  #aGrille .lane small { color:var(--dim); font:400 11px ui-monospace, Consolas, monospace; }
+  #aGrille .lane.sel { border-color:var(--acc); color:var(--acc); }
+  #aGrille .lane.sel small { color:var(--acc); }
+  #aGrille .lane.suite { background:none; border-color:transparent; cursor:default; justify-content:flex-end; }
+  #aGrille .lane.bat:not(.suite) { color:#ff9fb3; }
+  #aGrille .lane.learn { border-color:var(--acc); }
+  #aGrille .titreBat { margin-top:4px; }
+  #aGrille .lane.titreBat.sel { border-color:#ff7b98; }
+  #aGrille .moins { color:var(--dim); margin-left:6px; cursor:pointer; font-weight:400; }
+  #aGrille .moins:hover { color:var(--bad); }
+  #aGrille .pas { min-height:22px; border:1px solid #3a3020; border-radius:5px; background:#0f0c05; cursor:pointer; overflow:hidden; white-space:nowrap; font:600 10px/20px ui-monospace, Consolas, monospace; text-align:center; color:#111; }
+  #aGrille .pas.q { border-color:#5a4a28; }
+  #aGrille .pas.on { background:var(--acc); border-color:#ffd77a; }
+  #aGrille .pas.bat.on { background:#e2375f; border-color:#ff7b98; }
+  #aGrille .pas.cur { outline:2px solid #fff; outline-offset:-2px; }
+  #aGrille .pas.saisie { box-shadow:inset 0 0 0 3px #2f7de1; }
+  #aGrille .pas.choisi { background-image:repeating-linear-gradient(45deg, rgba(80,220,140,.45) 0 4px, transparent 4px 8px); border-color:#50dc8c; }   /* copy selection */
+  #aGrille { user-select:none; }                 /* pas à pas: where the next note goes */
+  #aaron button#aSaut.cache { visibility:hidden; }                              /* hidden but keeps its place: nothing moves */
+  #aClock { font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  button#aaronBtn.on { background:var(--acc); color:#111; border-color:var(--acc); font-weight:700; }
+  /* Apprendre MIDI: no text added anywhere (sizes never move), only outlines */
+  button#mlBtn.on { background:#2f7de1; border-color:#2f7de1; color:#fff; font-weight:700; }
+  body.apprend header button:not(#mlBtn), body.apprend #aaron button { outline:1px dashed #2f7de1; outline-offset:1px; }
+  body.apprend button.lie { outline:2px solid #2f7de1 !important; }
+  body.apprend button.cible { outline:3px solid #fff !important; animation:clignote .6s steps(2) infinite; }
+  @keyframes clignote { 50% { outline-color:#2f7de1; } }
+  /* the page NEVER goes past the window's height (body is overflow:hidden): the devices take the height left
+     and each drawing scales to fit its box in both directions (viewBox + "meet"), so it follows the window's size */
+  #aaron { flex:none; max-height:50%; overflow-y:auto; }
+  #appareils { flex:1 1 0; min-height:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(2, minmax(0, 1fr)); gap:10px; padding:10px 12px 12px; }
+  .app { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px 8px; display:flex; flex-direction:column; gap:6px; min-width:0; min-height:0; }
+  .app .tete { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .app h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:0; font-weight:600; }
+  .app .seg button { padding:3px 9px; font-size:12px; }
+  .app .note { color:var(--dim); font-size:11.5px; margin-left:auto; }
+  .app svg { flex:1 1 0; min-height:0; width:100%; height:100%; display:block; }
+
+  /* drawings */
+  svg text { font-family: system-ui, "Segoe UI", sans-serif; pointer-events:none; }
+  .ctl { transition: fill .08s; }
+  .hit { fill: var(--acc) !important; }
+  .hit + text, .hit ~ text.sur { fill:#111 !important; }
+  /* SMC-PAD | MPK | FM-1 on ONE row, in normal mode and in Mode Aaron */
+  #appareils { grid-template-columns:repeat(3, minmax(0, 1fr)); grid-template-rows:minmax(0, 1fr); }
+  /* knob screen: floats over the page (nothing else moves), shows what the knob just turned acts on and its value */
+  #ecranPot { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); width:340px; padding:12px 16px 14px; z-index:50;
+              background:#0b1a12; border:2px solid #2c6b48; border-radius:12px; box-shadow:0 8px 30px rgba(0,0,0,.6);
+              font-family:ui-monospace, Consolas, monospace; color:#7dffb0; pointer-events:none; opacity:0; transition:opacity .35s; }
+  #ecranPot.vu { opacity:1; transition:opacity .05s; }
+  #ecranPot .src { font-size:12px; color:#4fa877; display:flex; justify-content:space-between; }
+  #ecranPot .cible { font:700 24px system-ui, sans-serif; margin:4px 0 8px; color:#b9ffd4; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #ecranPot .cible small { font-size:15px; font-weight:600; color:#7dffb0; }
+  #ecranPot .ligne { display:flex; align-items:center; gap:12px; }
+  #ecranPot .barre { flex:1; height:14px; border:1px solid #2c6b48; border-radius:4px; overflow:hidden; background:#06110b; }
+  #ecranPot .barre i { display:block; height:100%; background:linear-gradient(90deg, #2fae6a, #7dffb0); }
+  #ecranPot .val { font:700 30px ui-monospace, Consolas, monospace; min-width:64px; text-align:right; color:#b9ffd4; }
+  kbd { background:#0f1318; border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Clavier FM-1 <small>MPK mini · SMC-PAD · FM-1</small></h1>
+  <span class="grp"><span class="dot" id="dIn"></span><select id="in" title="Clavier (entrée)"></select></span>
+  <span class="grp"><span class="dot" id="dOut"></span><select id="out" title="FM-1 (sortie)"></select></span>
+  <span class="grp"><span class="l">Touches du MPK →</span>
+    <span class="seg" id="tracks"><button data-ch="0">Piste 1</button><button data-ch="1">Piste 2</button><button data-ch="2">Piste 3</button><button data-ch="9">Batterie</button></span></span>
+  <span class="grp"><span class="l">Octave</span><button class="plain" id="octDn">−</button><span class="val" id="oct">0</span><button class="plain" id="octUp">+</button></span>
+  <span class="grp"><span class="l">Vélocité</span><span class="seg" id="velMode"><button data-v="0">Jeu</button><button data-v="100">Fixe 100</button></span></span>
+  <button class="plain warn" id="panic" title="Échap">Tout couper</button>
+  <button class="plain" id="aaronBtn" title="touche A">Mode Aaron</button>
+  <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
+  <span class="l" style="color:var(--dim);font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> piste · <kbd>←</kbd><kbd>→</kbd> octave</span>
+  <span id="last"></span>
+</header>
+
+<div id="ecranPot"><div class="src"><span id="epSrc"></span><span id="epCc"></span></div><div class="cible" id="epCible"></div>
+  <div class="ligne"><div class="barre"><i id="epBarre"></i></div><span class="val" id="epVal"></span></div></div>
+
+<section id="aaron">
+  <span class="titre">Mode Aaron</span>
+  <button class="plain transport" id="aPlay" title="lecture / pause (barre d'espace)">▶</button>
+  <button class="plain transport" id="aStop" title="stop : arrête et revient au début">■</button>
+  <button class="plain rec" id="aRec" title="ce que tu joues au MPK s'ajoute à la grille">● Enr.</button>
+  <span class="seg" id="aMode"><button data-v="direct" title="les notes se rangent au pas où tu les joues, pendant que la boucle tourne">En direct</button><button data-v="pas" title="chaque note (ou accord) va dans la case suivante, sans tenir compte du temps · clic droit sur un pas = y mettre le curseur">Pas à pas</button></span>
+  <button class="plain" id="aSaut" title="pas à pas : laisse un pas vide et passe au suivant">Silence</button>
+  <span class="grp"><span class="l">Longueur</span><span class="seg" id="aLen"><button data-v="16">16 pas</button><button data-v="32">32</button><button data-v="64">64</button></span></span>
+  <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures, la grille défile pour suivre la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
+  <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
+  <span id="aClock"></span>
+  <button class="plain" id="aCopier" title="glisse sur une ligne de la grille pour choisir des pas, puis Copier (Ctrl+C)">Copier</button>
+  <button class="plain" id="aColler" title="clic droit sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
+  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK)">Tout effacer</button>
+  <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
+  <div id="aGrille"></div>
+</section>
+
+<section id="appareils">
+  <div class="app">
+    <div class="tete"><h2>SMC-PAD</h2>
+      <span class="seg" id="smcPads"><button data-b="1">Pads 1</button><button data-b="2">Pads 2</button></span>
+      <span class="seg" id="smcKnobs"><button data-b="1">Boutons 1</button><button data-b="2">Boutons 2</button></span>
+      <span class="note">Section : appui = jouer · maintenu = ranger</span></div>
+    <svg id="svgSmc"></svg>
+  </div>
+  <div class="app">
+    <div class="tete"><h2>MPK mini</h2>
+      <span class="seg" id="mpkPads"><button data-b="1">Banque A</button><button data-b="2">Banque B</button></span>
+      <span class="note">pads → batterie du FM-1 · touches → piste choisie</span></div>
+    <svg id="svgMpk"></svg>
+  </div>
+  <div class="app">
+    <div class="tete"><h2>FM-1 (SLOOP)</h2>
+      <span class="seg" id="fmMode"><button data-m="notes">Notes</button><button data-m="drum">Batterie</button><button data-m="fx">FX tenu</button></span>
+      <span class="note">bouton : appui / maintenu</span></div>
+    <svg id="svgFm"></svg>
+  </div>
+</section>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const FM1 = /fm-1|felucca|sloop/i, MPK = /mpk/i, SMCPAD = /^smc-pad/i;
+const PAD_CH = 9;
+const saved = JSON.parse(localStorage.getItem("fm1clavier") || "{}");
+const S = { ch: saved.ch ?? 0, oct: saved.oct ?? 0, vel: saved.vel ?? 0, inName: saved.inName, outName: saved.outName,
+            smcPad: 1, smcKnob: 1, mpkPad: 1, fmMode: saved.fmMode ?? "notes" };
+var ML = { on: false, cible: null, liens: saved.midiLiens || {} };            /* Apprendre MIDI: "port|n/c|canal|numéro" -> button key */
+let access = null, input = null, output = null;
+const watched = new Map();                      /* port id -> port, for the lights only */
+const held = new Map();
+const save = () => localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode,
+  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens }));   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
+const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const nn = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+const log = (t) => { $("last").textContent = t; };
+
+/* ================= drawing helpers ================= */
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.append(e);
+  return e;
+}
+function txt(parent, x, y, s, size, fill, opts = {}) {
+  const lines = String(s).split("\n");
+  const t = el("text", { x, y, "font-size": size, fill, "text-anchor": opts.anchor || "middle", "font-weight": opts.bold ? 700 : 400 }, parent);
+  if (opts.cls) t.setAttribute("class", opts.cls);
+  lines.forEach((l, i) => { const ts = el("tspan", { x, dy: i ? size * 1.15 : 0 }, t); ts.textContent = l; });
+  return t;
+}
+/* a control: shape + labels in one <g>, the shape carries data-id and gets .hit */
+function ctl(svg, id, shape, attrs) {
+  const g = el("g", {}, svg);
+  const s = el(shape, Object.assign({ class: "ctl", "data-id": id }, attrs), g);
+  return { g, s };
+}
+const SHAPES = new Map();                        /* data-id -> element */
+function index(svg) { svg.querySelectorAll("[data-id]").forEach((e) => SHAPES.set(e.dataset.id, e)); }
+function hit(id, on) {
+  const e = SHAPES.get(id); if (!e) return;
+  if (on === undefined) { e.classList.add("hit"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("hit"), 160); }
+  else e.classList.toggle("hit", on);
+}
+
+/* ================= knobs -> SLOOP sound CCs (standard Felucca map, GUIDE "MIDI CCs") ================= */
+const SON = [ { cc: 74, l: "Filtre" }, { cc: 71, l: "Résonance" }, { cc: 91, l: "Réverb" }, { cc: 94, l: "Écho" },
+              { cc: 73, l: "Attaque" }, { cc: 75, l: "Decay" }, { cc: 72, l: "Release" }, { cc: 7,  l: "Volume" } ];
+const PISTES = [0, 1, 2, 9], NOM_PISTE = ["piste 1", "piste 2", "piste 3", "batterie"];
+/* SMC-PAD knobs, bank 2: a small mixer, volume then reverb of each track */
+const MIX = [...PISTES.map((c, i) => ({ cc: 7, ch: c, l: "Vol. " + ["P1","P2","P3","batt."][i] })),
+             ...PISTES.map((c, i) => ({ cc: 91, ch: c, l: "Rév. " + ["P1","P2","P3","batt."][i] }))];
+function knobTo(cc, ch, val, label, src) {
+  send([0xB0 | ch, cc, val]); flash();
+  const piste = NOM_PISTE[PISTES.indexOf(ch)] || "canal " + (ch + 1);
+  log(`${label} ${String(val).padStart(3)}  → ${piste}`);
+  ecranPot(src, label, piste, cc, val);
+}
+/* the knob screen: which knob, what it acts on, its value (0-127); fades out 2.5 s after the last move */
+let epT;
+function ecranPot(src, label, piste, cc, val) {
+  $("epSrc").textContent = src || "potard"; $("epCc").textContent = "CC " + cc;
+  $("epCible").innerHTML = `${label} <small>· ${piste}</small>`;
+  $("epBarre").style.width = (val / 127 * 100).toFixed(1) + "%"; $("epVal").textContent = val;
+  $("ecranPot").classList.add("vu"); clearTimeout(epT); epT = setTimeout(() => $("ecranPot").classList.remove("vu"), 2500);
+}
+
+/* ================= SMC-PAD (from cuvave.com top view, 1000 px image) ================= */
+const SMC = {
+  bank1: ["Section A","Section B","Section C","Section D","Scène 1","Scène 2","Scène 3","Scène 4",
+          "Stutter","Reverse","Passe-bas","Écho","MPK → P1","MPK → P2","MPK → P3","MPK → batt."],
+  printed: ["1/4","1/4T","1/8","1/8T","1/16","1/16T","1/32","1/32T","SWING","SWING 8","SWING 16","SWING 32","TAP TEMPO","SYNC","OCTAVE −","OCTAVE +"],   /* printed on the pads (Midi Suite view) */
+  knobPrinted: ["RATE","SWING","TEMPO","LATCH","","","",""],
+  buttons: [ ["BT", null, ""], ["PAD\nBANK", null, "banque pads"], ["KNOB\nBANK", null, "banque boutons"],
+             ["<", 25, "Undo"], [">", 26, "libre"], ["▶", 27, "Play"], ["⏸", 28, "libre"], ["●", 29, "Rec"],
+             ["SHIFT", null, ""], ["NOTE\nREPEAT", null, ""] ],
+};
+const smcPadNote = (n, b) => (b === 1 ? 82 : 51) + n;     /* bank 1: 83-98, bank 2: 52-67, channel 10 */
+const smcKnobCC  = (n, b) => (b === 1 ? 29 : 37) + n;     /* bank 1: CC30-37, bank 2: CC38-45, channel 1 */
+function drawSmc() {
+  const svg = $("svgSmc"); svg.replaceChildren(); svg.setAttribute("viewBox", "15 175 1075 645");
+  el("rect", { x: 15, y: 180, width: 1060, height: 635, rx: 42, fill: "#dfe3e8" }, svg);
+  /* knobs: two columns, 1-2 at the bottom, 7-8 at the top */
+  for (let n = 1; n <= 8; n++) {
+    const col = (n - 1) % 2, row = 3 - Math.floor((n - 1) / 2);
+    const x = [90, 218][col], y = [272, 418, 562, 708][row], cc = smcKnobCC(n, S.smcKnob);
+    const { g } = ctl(svg, "smc-k" + n, "circle", { cx: x, cy: y, r: 36, fill: "#1c1f24" });
+    txt(g, x, y - 46, "K" + n, 17, "#3b4250", { bold: true });
+    txt(g, x, y + 6, "CC" + cc, 16, "#e8ecf1", { cls: "sur" });
+    if (SMC.knobPrinted[n - 1]) txt(g, x, y + 58, SMC.knobPrinted[n - 1], 14, "#5b6472");
+    txt(g, x, y + (SMC.knobPrinted[n - 1] ? 76 : 58), S.smcKnob === 1 ? SON[n - 1].l : MIX[n - 1].l, 14, "#1d6fd1", { bold: true });
+  }
+  /* pads: PAD1 bottom-left ... PAD16 top-right */
+  for (let n = 1; n <= 16; n++) {
+    const col = (n - 1) % 4, row = 3 - Math.floor((n - 1) / 4);
+    const x = [297, 440, 583, 727][col], y = [220, 364, 508, 652][row];
+    const note = smcPadNote(n, S.smcPad);
+    const fn = S.smcPad === 1 ? SMC.bank1[n - 1] : "libre";
+    const linked = fn !== "libre";
+    const trackPad = S.smcPad === 1 && n >= 13;                 /* pads 13-16: the MPK's track */
+    const current = trackPad && [0, 1, 2, 9][n - 13] === S.ch;
+    const { g } = ctl(svg, "smc-p" + n, "rect", { x, y, width: 124, height: 124, rx: 8, fill: current ? "#f5b82e" : trackPad ? "#3a2f17" : linked ? "#2a3340" : "#f4f6f9", stroke: current ? "#ffffff" : "#b9c0c9", "stroke-width": current ? 4 : 1 });
+    txt(g, x + 6, y - 6, "PAD" + n, 13, "#3b4250", { anchor: "start", bold: true });
+    txt(g, x + 62, y + 58, fn, fn.length > 9 ? 17 : 21, current ? "#111111" : linked ? "#ffffff" : "#8a94a3", { bold: linked, cls: "sur" });
+    txt(g, x + 62, y + 84, "note " + note, 13, linked ? "#9fb0c4" : "#a3abb6", { cls: "sur" });
+    txt(g, x + 62, y + 112, SMC.printed[n - 1], 11, linked ? "#6f8096" : "#b5bcc6", { cls: "sur" });
+  }
+  /* right column of buttons */
+  SMC.buttons.forEach(([lab, cc, fn], i) => {
+    const y = 222 + i * 57;
+    const { g } = ctl(svg, cc ? "smc-cc" + cc : "smc-b" + i, "rect", { x: 889, y, width: 51, height: 40, rx: 4, fill: "#f4f6f9", stroke: "#8f98a4" });
+    txt(g, 914.5, y + (lab.includes("\n") ? 17 : 26), lab, lab.length > 2 ? 10 : 17, "#3b4250", { bold: true, cls: "sur" });
+    if (fn) txt(g, 948, y + 17, fn, 14, cc && fn !== "libre" ? "#1d6fd1" : "#5b6472", { anchor: "start", bold: cc && fn !== "libre" });
+    if (cc) txt(g, 948, y + 34, "CC" + cc, 12, "#5b6472", { anchor: "start" });
+  });
+  index(svg);
+}
+
+/* ================= MPK mini mk3 (akaipro.com top view, cropped 849 x 485) ================= */
+const GM = { 36:"Kick",37:"Rim",38:"Caisse cl.",39:"Clap",40:"Caisse cl. 2",41:"Tom grave",42:"Charley",43:"Tom grave",
+             44:"Charley péd.",45:"Tom moyen",46:"Charley ouv.",47:"Tom moyen",48:"Tom aigu",49:"Crash",50:"Tom aigu",51:"Ride" };
+const mpkPadNote = (n, b) => (b === 1 ? 35 : 43) + n;    /* A: 36-43, B: 44-51, channel 10 */
+function drawMpk() {
+  const svg = $("svgMpk"); svg.replaceChildren(); svg.setAttribute("viewBox", "0 0 849 485");
+  el("rect", { x: 0, y: 0, width: 849, height: 485, rx: 10, fill: "#c62828" }, svg);
+  el("rect", { x: 14, y: 0, width: 821, height: 485, fill: "#1b1c1f" }, svg);
+  /* joystick */
+  const j = ctl(svg, "mpk-joy", "circle", { cx: 64, cy: 57, r: 25, fill: "#e53935" });
+  txt(j.g, 64, 100, "← → bend · ↑ filtre", 10, "#c9ced6");
+  /* left buttons */
+  [["ON/OFF", 28, 116, "arpège"], ["TAP\nTEMPO", 78, 116, ""], ["OCT −", 28, 150, ""], ["OCT +", 78, 150, ""],
+   ["FULL\nLEVEL", 28, 183, ""], ["NOTE\nREPEAT", 78, 183, ""]].forEach(([l, x, y], i) => {
+    const { g } = ctl(svg, "mpk-b" + i, "rect", { x, y, width: 42, height: 24, rx: 3, fill: "#2b2d31", stroke: "#c62828" });
+    txt(g, x + 21, y + (l.includes("\n") ? 10 : 16), l, 8.5, "#e8ecf1", { bold: true });
+  });
+  /* pads: 5-8 on top, 1-4 below */
+  for (let n = 1; n <= 8; n++) {
+    const col = (n - 1) % 4, row = n <= 4 ? 1 : 0;
+    const x = [147, 239, 331, 423][col], y = [30, 121][row], note = mpkPadNote(n, S.mpkPad);
+    const { g } = ctl(svg, "mpk-p" + n, "rect", { x, y, width: 76, height: 76, rx: 4, fill: "#2a3340", stroke: "#c62828" });
+    txt(g, x + 4, y - 4, "PAD " + n, 10, "#c9ced6", { anchor: "start", bold: true });
+    txt(g, x + 38, y + 36, GM[note] || "", 14, "#ffffff", { bold: true, cls: "sur" });
+    txt(g, x + 38, y + 56, "note " + note, 11, "#9fb0c4", { cls: "sur" });
+  }
+  /* screen + pad controls */
+  el("rect", { x: 519, y: 30, width: 85, height: 40, rx: 3, fill: "#000", stroke: "#444" }, svg);
+  txt(svg, 561, 55, S.mpkPad === 1 ? "BANK A" : "BANK B", 12, "#7fd3ff", { bold: true });
+  [["BANK\nA/B", 636], ["CC", 683], ["PROG\nCHANGE", 730], ["PROG\nSELECT", 778]].forEach(([l, x], i) => {
+    const { g } = ctl(svg, "mpk-pc" + i, "rect", { x, y: 40, width: 40, height: 22, rx: 3, fill: "#2b2d31", stroke: "#c62828" });
+    txt(g, x + 20, 40 + (l.includes("\n") ? 9 : 15), l, 7.5, "#e8ecf1", { bold: true });
+  });
+  /* knobs K1-K4 top, K5-K8 bottom: CC1-8 */
+  for (let n = 1; n <= 8; n++) {
+    const x = [551, 630, 709, 789][(n - 1) % 4], y = n <= 4 ? 112 : 186;
+    const { g } = ctl(svg, "mpk-k" + n, "circle", { cx: x, cy: y, r: 22, fill: "#0c0d0f", stroke: "#555" });
+    txt(g, x - 26, y - 22, "K" + n, 10, "#c9ced6", { anchor: "start", bold: true });
+    /* only K3 (CC72) is used: tempo. The others are free (the SMC-PAD has those sound controls) */
+    if (n === 3) txt(g, x, y + 4, "CC72", 10.5, "#e8ecf1", { cls: "sur" });
+    txt(g, x, y + 36, n === 3 ? "Tempo" : "libre", 10.5, n === 3 ? "#f5b82e" : "#6f7884", { bold: n === 3 });
+  }
+  /* keyboard C3..C5 (48-72), labels follow the track and the octave */
+  const whites = [], blacks = [];
+  for (let n = 48; n <= 72; n++) ([1,3,6,8,10].includes(n % 12) ? blacks : whites).push(n);
+  const W = 777 / whites.length, X0 = 35, Y0 = 250;
+  whites.forEach((n, i) => {
+    const x = X0 + i * W;
+    const { g } = ctl(svg, "mpk-n" + n, "rect", { x, y: Y0, width: W - 2, height: 214, rx: 3, fill: "#f2f3f5" });
+    const out = n + 12 * S.oct;
+    txt(g, x + W / 2, Y0 + 200, S.ch === 9 ? "" : nn(out), 11, "#3b4250", { bold: n % 12 === 0, cls: "sur" });
+  });
+  blacks.forEach((n) => {
+    const i = whites.indexOf(n - 1), x = X0 + (i + 1) * W - 15;
+    ctl(svg, "mpk-n" + n, "rect", { x, y: Y0, width: 30, height: 132, rx: 2, fill: "#16171a" });
+  });
+  txt(svg, 424, 240, S.ch === 9 ? "touches → batterie (notes brutes)" : "touches → piste " + (S.ch + 1) + (S.oct ? "  (octave " + (S.oct > 0 ? "+" : "") + S.oct + ")" : ""), 11, "#c9ced6");
+  index(svg);
+}
+
+/* ================= FM-1 (cuvave.com top view, 1000 px image) ================= */
+const DRUM = ["KICK","KICK 2","SNARE","CLAP","HAT","OPEN HAT","PEDAL","RIM","SNARE 2","LOW TOM","HI TOM","CRASH","RIDE","SHAKER","CONGA","COWBELL"];
+const FXW = ["loop 1/4","loop 1/8","loop 1/16","loop 1/32","stutter","reverse","tape stop","½ vitesse","passe-bas","passe-haut","téléphone","bitcrush","alias","gate 1/16","écho","wobble"];
+const FXB = ["kill low","kill mid","kill high","rewind","oct up","flanger","auto-pan","freeze","loop 8T","mono","fade out"];
+const FM_WHITE = [53,55,57,59,60,62,64,65,67,69,71,72,74,76,77,79];       /* F3..G5 */
+const FM_BLACK = [[54,167],[56,215],[58,262],[61,358],[63,405],[66,500],[68,548],[70,596],[73,691],[75,738],[78,833]];
+const FM_BTN = [
+  ["FX","effets","punch-in"],["SEL","gamme","tonalité, accords"],["ENV","enveloppes",""],["LFO","LFO",""],["EDIT","moteur","effacer"],["GLO","global","mix"],
+  ["HOME","pistes","menu"],["SAVE","song","sections A-D"],["ARP","arpège","note repeat"],["SEQ","pas","séquenceur"],["PLAY\nSTOP","lecture",""],["REC","enregistrer","2 s : vider"] ];
+function drawFm() {
+  const svg = $("svgFm"); svg.replaceChildren(); svg.setAttribute("viewBox", "80 248 840 504");
+  el("rect", { x: 80, y: 250, width: 840, height: 500, rx: 40, fill: "#3a3d42" }, svg);
+  /* encoders */
+  [["MASTER",148,325,"volume"],["SELECT",232,325,"tempo / pages"],["PRESETS",148,413,"son / kit"],["ALGORITHM",237,413,"piste 1-4"]].forEach(([l,x,y,f]) => {
+    const { g } = ctl(svg, "fm-" + l, "circle", { cx: x, cy: y, r: 17, fill: "#1a1b1e", stroke: "#666" });
+    txt(g, x, y - 26, l, 11, "#d5d9df", { bold: true }); txt(g, x, y + 32, f, 10.5, "#f5b82e");
+  });
+  [["OCT −",127],["OCT +",200]].forEach(([l,x]) => {
+    const { g } = ctl(svg, "fm-" + l, "rect", { x, y: 470, width: 62, height: 30, rx: 5, fill: "#1a1b1e", stroke: "#777" });
+    txt(g, x + 31, 490, l, 11, "#e8ecf1", { bold: true, cls: "sur" });
+  });
+  txt(svg, 194, 515, "octave · batterie : ghost / hard", 9.5, "#aab2bd");
+  /* screen */
+  el("rect", { x: 297, y: 287, width: 198, height: 196, rx: 16, fill: "#0b0c0e" }, svg);
+  txt(svg, 396, 380, "écran", 14, "#55606e"); txt(svg, 396, 400, "KNOB 1-4 = les 4 cadrans du bas", 9.5, "#55606e");
+  /* knobs 1-4 in the track colours */
+  ["--t1","--t2","--t3","--t4"].forEach((c, i) => {
+    const x = [553,648,742,838][i];
+    const { g } = ctl(svg, "fm-knob" + (i + 1), "circle", { cx: x, cy: 330, r: 17, fill: "#1a1b1e", stroke: `var(${c})`, "stroke-width": 3 });
+    txt(g, x, 300, "KNOB" + (i + 1), 11, "#d5d9df", { bold: true }); txt(g, x, 364, "piste " + (i + 1), 10, `var(${c})`);
+  });
+  /* function buttons: tap / hold */
+  FM_BTN.forEach(([l, tap, hold], i) => {
+    const col = i % 6, row = Math.floor(i / 6), x = [541,595,648,702,755,809][col], y = row ? 451 : 397;
+    const { g } = ctl(svg, "fm-" + l.replace("\n", ""), "rect", { x, y, width: 46, height: 46, rx: 7, fill: "#141518", stroke: "#555" });
+    txt(g, x + 23, y + (l.includes("\n") ? 13 : 19), l, l.length > 5 ? 9 : 11, "#ffffff", { bold: true, cls: "sur" });
+    txt(g, x + 23, y + 33, tap, 8.5, "#f5b82e", { cls: "sur" });
+    if (hold) txt(g, x + 23, y + 42, hold, 7, "#9fb0c4", { cls: "sur" });
+  });
+  /* keys */
+  el("rect", { x: 108, y: 535, width: 784, height: 185, rx: 22, fill: "#26282c" }, svg);
+  const mode = S.fmMode;
+  FM_WHITE.forEach((n, i) => {
+    const x = 122 + i * 48.2;
+    const { g } = ctl(svg, "fm-n" + n, "rect", { x, y: 628, width: 42, height: 80, rx: 12, fill: "#111215", stroke: "#555" });
+    const lab = mode === "drum" ? DRUM[i] : mode === "fx" ? FXW[i] : nn(n);
+    txt(g, x + 21, 641, String(i + 1), 9, "#7b8594", { cls: "sur" });
+    txt(g, x + 21, 672, lab.replace(" ", "\n"), lab.length > 6 ? 8.5 : 10.5, mode === "notes" ? "#e8ecf1" : "#f5b82e", { bold: true, cls: "sur" });
+  });
+  FM_BLACK.forEach(([n, cx], i) => {
+    const { g } = ctl(svg, "fm-n" + n, "rect", { x: cx - 21, y: 548, width: 42, height: 72, rx: 12, fill: "#0b0b0d", stroke: "#555" });
+    const lab = mode === "fx" ? FXB[i] : mode === "drum" ? "" : nn(n);
+    if (lab) txt(g, cx, 588, lab.replace(" ", "\n"), lab.length > 6 ? 8 : 9.5, mode === "fx" ? "#ff9a8f" : "#aab2bd", { bold: mode === "fx", cls: "sur" });
+  });
+  txt(svg, 500, 738, mode === "drum" ? "piste 4 : un son par touche blanche · EDIT + touche noire = mute" :
+                     mode === "fx" ? "FX maintenu + touche : effet sur tout le mix tant qu'on tient" :
+                     "touches F3 – G5 (OCT − / + pour décaler)", 11, "#aab2bd");
+  index(svg);
+}
+function drawAll() { SHAPES.clear(); drawSmc(); drawMpk(); drawFm(); renderSegs(); }
+function renderSegs() {
+  const seg = (id, key, attr) => document.querySelectorAll(`#${id} button`).forEach((b) => b.classList.toggle("on", String(S[key]) === b.dataset[attr]));
+  seg("smcPads", "smcPad", "b"); seg("smcKnobs", "smcKnob", "b"); seg("mpkPads", "mpkPad", "b"); seg("fmMode", "fmMode", "m");
+}
+
+/* ================= lights from every device ================= */
+function lightFm(note, on) { if (note >= 53 && note <= 79) hit("fm-n" + note, on); }
+function watchMsg(e) {
+  const p = e.currentTarget, d = e.data, st = d[0] & 0xF0, ch = d[0] & 0x0F;
+  if (d[0] === 0xF0) { if (FM1.test(p.name)) sxReponse(d); return; }
+  if (d[0] >= 0xF0) { if (FM1.test(p.name)) aaronClock(d[0], e.timeStamp); return; }
+  if (SMCPAD.test(p.name) && midiAppris(p.name, d)) return;                     /* a control learned for a button of the page */
+  const on = st === 0x90 && d[2] > 0, off = st === 0x80 || (st === 0x90 && d[2] === 0);
+  if (SMCPAD.test(p.name)) {
+    if (on || off) {
+      let b = d[1] >= 83 && d[1] <= 98 ? 1 : d[1] >= 52 && d[1] <= 67 ? 2 : 0;
+      if (!b) return;
+      if (b === 1 && d[1] <= 86) padSection(d[1] - 82, on);                     /* pads 1-4: sections A-D (tap = play, hold = store) */
+      if (on && b !== S.smcPad) { S.smcPad = b; drawAll(); }
+      hit("smc-p" + (d[1] - (b === 1 ? 82 : 51)), on);
+      if (on && b === 1 && d[1] >= 95) setTrack([0, 1, 2, 9][d[1] - 95]);   /* pads 13-16 pick the MPK's track */
+      if (on) log(`SMC-PAD  pad ${d[1] - (b === 1 ? 82 : 51)} (banque ${b}, note ${d[1]})`);
+    } else if (st === 0xB0) {
+      const c = d[1];
+      if (c >= 25 && c <= 29) { hit("smc-cc" + c); if (d[2]) log(`SMC-PAD  bouton CC${c}`); }
+      else if (c >= 30 && c <= 45) {
+        const b = c <= 37 ? 1 : 2; if (b !== S.smcKnob) { S.smcKnob = b; drawAll(); }
+        const k = c - (b === 1 ? 29 : 37);
+        hit("smc-k" + k);
+        const src = `SMC-PAD · K${k} · banque ${b}`;
+        if (b === 1) knobTo(SON[k - 1].cc, S.ch, d[2], SON[k - 1].l, src); else knobTo(MIX[k - 1].cc, MIX[k - 1].ch, d[2], MIX[k - 1].l, src);
+      }
+    }
+  } else if (FM1.test(p.name)) {
+    if (on || off) lightFm(d[1], on);
+  }
+}
+function lightMpk(d) {
+  const st = d[0] & 0xF0, ch = d[0] & 0x0F, on = st === 0x90 && d[2] > 0, off = st === 0x80 || (st === 0x90 && d[2] === 0);
+  if (on || off) {
+    if (ch === PAD_CH) {
+      const b = d[1] >= 36 && d[1] <= 43 ? 1 : d[1] >= 44 && d[1] <= 51 ? 2 : 0;
+      if (b) { if (on && b !== S.mpkPad) { S.mpkPad = b; drawAll(); } hit("mpk-p" + (d[1] - (b === 1 ? 35 : 43)), on); }
+    } else hit("mpk-n" + d[1], on);
+  } else if (st === 0xB0 && d[1] >= 1 && d[1] <= 8) hit("mpk-k" + d[1]);
+  else if (st === 0xE0) hit("mpk-joy");
+}
+
+/* ================= routing MPK -> FM-1 (unchanged) ================= */
+function send(bytes) { if (output) output.send(bytes); }
+function onMsg(e) {
+  const d = e.data, st = d[0] & 0xF0, ch = d[0] & 0x0F;
+  if (d[0] >= 0xF0) return;
+  if (midiAppris(e.currentTarget?.name || "MPK", d)) return;                    /* a control learned for a button of the page: it doesn't play */
+  lightMpk(d);
+  const isPad = ch === PAD_CH;
+  const outCh = isPad ? PAD_CH : S.ch;
+  if ((st === 0x90 || st === 0x80) && A.on) {                                  /* Mode Aaron: record, then sound normally below */
+    if (isPad) { if (st === 0x90 && d[2] > 0) drumPad(d[1]); }
+    else aaronKey(d[1] + 12 * S.oct, st === 0x90 && d[2] > 0, d[2]);
+  }
+  if (st === 0x90 || st === 0x80) {
+    const key = ch + ":" + d[1], on = st === 0x90 && d[2] > 0;
+    if (on) {
+      const note = isPad ? d[1] : d[1] + 12 * S.oct;
+      if (note < 0 || note > 127) return;
+      const vel = S.vel && !isPad ? S.vel : d[2];
+      held.set(key, [outCh, note]);
+      send([0x90 | outCh, note, vel]); if (outCh !== 9) lightFm(note, true); flash();
+      log(`${isPad ? "pad " : ""}${nn(note).padEnd(4)} vél ${String(vel).padStart(3)}  → ${outCh === 9 ? "batterie" : "piste " + (outCh + 1)}`);
+    } else {
+      const h = held.get(key); if (!h) return;
+      held.delete(key); send([0x80 | h[0], h[1], 0]); if (h[0] !== 9) lightFm(h[1], false);
+    }
+    return;
+  }
+  if (st === 0xB0 && isPad) { log(`MPK  pads en mode CC (CC ${d[1]}) : éteins le bouton CC du MPK`); return; }   /* pads send CC on their channel when the MPK's CC button is on */
+  if (st === 0xB0 && (d[1] === 3 || d[1] === 72)) { tempoK3(d[2]); return; }    /* K3 = tempo (the page's clock, followed by the FM-1); this MPK's K3 sends CC72 */
+  if (st === 0xB0 && d[1] >= 1 && d[1] <= 8) { const k = SON[d[1] - 1]; knobTo(k.cc, S.ch, d[2], k.l, `MPK mini · K${d[1]}${d[1] === 1 ? " / joystick" : ""}`); return; }   /* K1-K8 (K1 = also the joystick up) */
+  if (st === 0xE0 || st === 0xD0 || (st === 0xB0 && d[1] === 64)) {
+    send([st | outCh, ...Array.from(d.slice(1))]);
+    return;
+  }
+  if (st === 0xB0) log(`MPK  CC ${d[1]} = ${d[2]} (pas encore relié)`);
+}
+function panic() {
+  aaronSilence();
+  for (const [, [ch, n]] of held) { send([0x80 | ch, n, 0]); if (ch !== 9) lightFm(n, false); }
+  held.clear();
+  for (const ch of [0, 1, 2, 9]) { send([0xB0 | ch, 64, 0]); send([0xB0 | ch, 123, 0]); }
+  document.querySelectorAll(".hit").forEach((k) => k.classList.remove("hit"));
+  log("tout coupé");
+}
+let flashT; function flash() { $("dOut").classList.add("blink"); clearTimeout(flashT); flashT = setTimeout(() => $("dOut").classList.remove("blink"), 90); }
+
+/* ================= SLOOP over SysEx (web/EDITOR_PROTOCOL.md): F0 7D 46 4C <cmd> <args> F7, 7-bit data, one request at a
+   time, every request gets one reply with the same cmd (none if the device doesn't know it). ================= */
+const SX = { ok: false, file: Promise.resolve(), att: null };
+function fmOut() { return output && FM1.test(output.name) ? output : [...(access?.outputs.values() || [])].find((p) => FM1.test(p.name) && p.state === "connected") || null; }
+function sx(cmd, args, delai = 500) {
+  const tour = SX.file.then(() => new Promise((ok) => {
+    const o = fmOut();
+    if (!SX.ok || !o) return ok(null);
+    const t = setTimeout(() => { SX.att = null; ok(null); }, delai);
+    SX.att = { cmd, ok: (r) => { clearTimeout(t); SX.att = null; ok(r); } };
+    o.send([0xF0, 0x7D, 0x46, 0x4C, cmd, ...args, 0xF7]);
+  }));
+  SX.file = tour.then(() => {}, () => {});
+  return tour;
+}
+function sxReponse(d) {                                                         /* the bytes after <cmd>, without F7 */
+  if (d[1] !== 0x7D || d[2] !== 0x46 || d[3] !== 0x4C || !SX.att || d[4] !== SX.att.cmd) return;
+  SX.att.ok(Array.from(d.slice(5, d[d.length - 1] === 0xF7 ? -1 : undefined)));
+}
+/* SMC-PAD pads 1-4 = sections A-D, the same keys as the FM-1 panel (firmware ui_layers.c, layer_key, LY_SONG):
+   LIVE op 2, layer 7 (SAVE), white key 0-based, acts on key down.
+   Tap: keys 0-3 play A-D (on the next bar while playing, loaded at once when stopped).
+   Held 0.6 s: keys 4-7 store the working loop into A-D, also while playing. A used section needs a second press
+   within 3 s (first press only arms "AGAIN"), so we ask PROJECT op 2 whether it is used and press twice if so.
+   (PROJECT op 1 is not used to store: the firmware refuses it while playing.) */
+const CLE_SECTION0 = 0, CLE_RANGER0 = 4, TENIR_MS = 600, LIVE = 77, PROJECT = 9, COUCHE_SAVE = 7;
+async function toucheSave(cle) {                                                /* ed_live may not reply: short wait, null is not an error */
+  await sx(LIVE, [2, COUCHE_SAVE, cle, 1], 120); await sx(LIVE, [2, COUCHE_SAVE, cle, 0], 120);
+}
+const sect = {};
+function padSection(k, on) {
+  const L = "ABCD"[k - 1];
+  if (on) {
+    clearTimeout(sect[k]);
+    sect[k] = setTimeout(() => { sect[k] = "rangé"; rangerSection(k, L); }, TENIR_MS);
+    return;
+  }
+  if (sect[k] === "rangé" || sect[k] === undefined) { sect[k] = undefined; return; }
+  clearTimeout(sect[k]); sect[k] = undefined;
+  jouerSection(k, L);
+}
+async function jouerSection(k, L) {
+  rappelerSectionA(L);
+  if (!SX.ok || !fmOut()) { log(`Section ${L} : FM-1 injoignable${SX.ok ? "" : " (SysEx refusé dans Chrome)"}`); return ecranSection(L, "FM-1 injoignable", "?"); }
+  await toucheSave(CLE_SECTION0 + k - 1);
+  log(`Section ${L} : demandée (à la mesure suivante, ou chargée à l'arrêt ; vide = rien)`); ecranSection(L, "jouée", "▶");
+}
+/* the Mode Aaron grid is played by the page, not by the FM-1: each section keeps its own copy of it (localStorage) */
+const SECT_A = JSON.parse(localStorage.getItem("fm1sections") || "{}");
+function rangerSectionA(L) {
+  SECT_A[L] = JSON.parse(JSON.stringify({ len: A.len, P, lanes: D.lanes, grid: D.grid }));
+  localStorage.setItem("fm1sections", JSON.stringify(SECT_A));
+}
+function rappelerSectionA(L) {
+  if (!SECT_A[L]) return;
+  if (A.on && A.play) A.section = L; else appliquerSectionA(L);               /* playing: on the next bar (see seqStep) */
+}
+function appliquerSectionA(L) {
+  const s = SECT_A[L]; if (!s) return;
+  aaronSilence();
+  for (const ch of [0, 1, 2]) P[ch] = okP(s.P[ch]) ? JSON.parse(JSON.stringify(s.P[ch])) : videP();
+  D.lanes = s.lanes.map((l) => ({ ...l })); D.grid = s.grid.map((r) => r.slice());
+  A.len = s.len; A.curseur %= A.len;
+  renderA(); save(); log(`Section ${L} : grille Aaron rappelée`);
+}
+async function rangerSection(k, L) {
+  rangerSectionA(L);
+  if (!SX.ok || !fmOut()) { log(`Section ${L} : FM-1 injoignable${SX.ok ? "" : " (SysEx refusé dans Chrome)"}`); return ecranSection(L, "FM-1 injoignable", "?"); }
+  ecranSection(L, "rangement…", "…");
+  const q = await sx(PROJECT, [2, k - 1]);                                       /* reply: op, slot, used */
+  const pleine = !q || q[2] === 1;                                               /* unknown: assume used (a 2nd press on an empty one only shows "AGAIN") */
+  await toucheSave(CLE_RANGER0 + k - 1);
+  if (pleine) await toucheSave(CLE_RANGER0 + k - 1);
+  log(`Section ${L} : la boucle y est rangée${pleine ? " (remplace l'ancienne)" : ""}`); ecranSection(L, "boucle rangée", "✓");
+}
+function ecranSection(L, quoi, val) {
+  $("epSrc").textContent = "SMC-PAD · section " + L; $("epCc").textContent = "SLOOP";
+  $("epCible").innerHTML = `Section ${L} <small>· ${quoi}</small>`;
+  $("epBarre").style.width = "100%"; $("epVal").textContent = val;
+  $("ecranPot").classList.add("vu"); clearTimeout(epT); epT = setTimeout(() => $("ecranPot").classList.remove("vu"), 2500);
+}
+
+/* ================= ports ================= */
+function fill(sel, ports, want, rx, avoid) {
+  const cur = sel.value; sel.replaceChildren();
+  sel.append(new Option("— aucun —", ""));
+  for (const p of ports) sel.append(new Option(p.name, p.id));
+  const pick = ports.find((p) => p.id === cur) || ports.find((p) => want && p.name === want)
+    || ports.find((p) => rx.test(p.name)) || ports.find((p) => !avoid.test(p.name));
+  sel.value = pick ? pick.id : "";
+}
+function refreshPorts() {
+  const ins = [...access.inputs.values()].filter((p) => p.state === "connected");
+  const outs = [...access.outputs.values()].filter((p) => p.state === "connected");
+  fill($("in"), ins.filter((p) => !FM1.test(p.name)), S.inName, MPK, FM1);
+  fill($("out"), outs, S.outName, FM1, /(?!)/);
+  bind();
+  /* lights only: SMC-PAD (main port, not its MIDIIN2/3 twins) and the FM-1's own output */
+  for (const p of ins) if (!watched.has(p.id) && (SMCPAD.test(p.name) || FM1.test(p.name))) { p.addEventListener("midimessage", watchMsg); watched.set(p.id, p); }
+}
+function bind() {
+  const ni = access.inputs.get($("in").value) || null, no = access.outputs.get($("out").value) || null;
+  if (ni !== input) { if (input) input.onmidimessage = null; panic(); input = ni; if (input) input.onmidimessage = onMsg; }
+  output = no;
+  if (input) S.inName = input.name;
+  if (output) S.outName = output.name;
+  $("dIn").classList.toggle("ok", !!input); $("dOut").classList.toggle("ok", !!output);
+  save();
+}
+
+/* ================= controls ================= */
+function render() {
+  document.querySelectorAll("#tracks button").forEach((b) => b.classList.toggle("on", +b.dataset.ch === S.ch));
+  document.querySelectorAll("#velMode button").forEach((b) => b.classList.toggle("on", +b.dataset.v === S.vel));
+  $("oct").textContent = (S.oct > 0 ? "+" : "") + S.oct;
+  save(); drawAll();
+}
+function setTrack(ch) { if (ch === S.ch) return; panic(); S.ch = ch; render(); renderGrille(); }
+function setOct(o) { S.oct = Math.max(-3, Math.min(3, o)); render(); }
+$("tracks").onclick = (e) => { const b = e.target.closest("button"); if (b) setTrack(+b.dataset.ch); };
+$("velMode").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.vel = +b.dataset.v; render(); } };
+$("octDn").onclick = () => setOct(S.oct - 1);
+$("octUp").onclick = () => setOct(S.oct + 1);
+$("panic").onclick = panic;
+$("in").onchange = bind; $("out").onchange = bind;
+$("smcPads").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.smcPad = +b.dataset.b; drawAll(); } };
+$("smcKnobs").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.smcKnob = +b.dataset.b; drawAll(); } };
+$("mpkPads").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.mpkPad = +b.dataset.b; drawAll(); } };
+$("fmMode").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.fmMode = b.dataset.m; save(); drawAll(); } };
+addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (ML.on && e.key === "Escape") { setApprendre(false); return; }
+  if (ML.on && ML.cible && e.key === "Delete") { oublier(ML.cible); return; }
+  const t = { "1": 0, "2": 1, "3": 2, "4": 9 }[e.key];
+  if (t !== undefined) setTrack(t);
+  else if (e.key === "ArrowLeft") setOct(S.oct - 1);
+  else if (e.key === "ArrowRight") setOct(S.oct + 1);
+  else if (e.key === "Escape") panic();
+  else if (e.key === "a" || e.key === "A") setAaron(!A.on);
+  else if (e.key === "Delete" && A.on) aaronClear();
+  else if (e.key === " " && A.on) { e.preventDefault(); lecture(!A.play); }
+});
+addEventListener("beforeunload", panic);
+
+
+/* ================= Mode Aaron: a recorder in a grid. Play the MPK (keys or pads): the notes sound AND, with « ● Enr. »,
+   they land on the nearest 1/16 step of the chosen track, ON TOP of what is already there (overdub). The loop replays them
+   in time with the FM-1's MIDI clock (24 per quarter note), or the page's own tempo when the FM-1 is stopped. ================= */
+const MAXP = 64;
+const videP = () => Array.from({ length: MAXP }, () => []);
+const okP = (g) => Array.isArray(g) && g.length === MAXP && g.every(Array.isArray);
+const A = { on: false, play: false, bpm: saved.aBpm || 100, len: [16, 32, 64].includes(saved.qLen) ? saved.qLen : 16, rec: false,
+            pos: 0, cur: -1, stepAt: 0, ticks: 0, lastClock: 0, clockIv: 0, nextTime: 0,
+            sounding: new Map(), enCours: new Map(), skip: new Set(),
+            mode: saved.qMode === "pas" ? "pas" : "direct", curseur: 0, tenues: new Set(), batT: 0,
+            vue: saved.qVue === "une" ? "une" : "tout", barAff: 0,
+            sel: null, clip: null, cible: null, glisse: null, sansClic: false };   /* copy-paste: {l, a, b} selected, copied steps, line to paste on */                  /* display: all bars, or the one being followed */   /* pas à pas: next step, keys held, pad timer */
+const P = {};                                                                  /* P[ch][step] = [[note, vel, steps], ...] */
+for (const ch of [0, 1, 2]) P[ch] = okP(saved.qPistes?.[ch]) ? saved.qPistes[ch] : videP();
+/* drums = a track like the others: one line per sound, created by itself the first time that pad (or key) is recorded */
+const nomBat = (n) => GM[n] || "note " + n;
+const D = { lanes: (Array.isArray(saved.dNotes) && saved.dNotes.length ? saved.dNotes : [36, 38, 42, 46]).map((n) => ({ nom: nomBat(n), n })),
+            grid: [], learn: -1, skip: new Set() };
+D.grid = D.lanes.map((l, k) => { const g = saved.dGrid?.[k]; const r = Array(MAXP).fill(false); if (Array.isArray(g)) g.forEach((v, i) => { if (i < MAXP) r[i] = !!v; }); return r; });
+function ligneBat(note) {
+  let k = D.lanes.findIndex((l) => l.n === note);
+  if (k < 0) { D.lanes.push({ nom: nomBat(note), n: note }); D.grid.push(Array(MAXP).fill(false)); k = D.lanes.length - 1; }
+  return k;
+}
+const NOM_P = { 0: "Piste 1", 1: "Piste 2", 2: "Piste 3" };
+const saveA = () => save();
+function clockOk() { return performance.now() - A.lastClock < 300 && A.clockIv > 0; }
+function stepMs() { return clockOk() ? A.clockIv * 6 : 60000 / A.bpm / 4; }
+function jouer(ch, n, v, len) {
+  const key = ch + ":" + n;
+  if (A.sounding.has(key)) { clearTimeout(A.sounding.get(key)); send([0x80 | ch, n, 0]); }
+  send([0x90 | ch, n, Math.max(1, v || 100)]); if (ch === S.ch && ch !== 9) lightFm(n, true); flash();
+  A.sounding.set(key, setTimeout(() => { send([0x80 | ch, n, 0]); if (ch === S.ch && ch !== 9) lightFm(n, false); A.sounding.delete(key); }, len));
+}
+function seqStep() {
+  if (A.section && A.pos % 16 === 0) { appliquerSectionA(A.section); A.section = null; A.pos = 0; }   /* section asked: switch on the bar */
+  const i = A.pos % A.len; A.pos++; A.cur = i; A.stepAt = performance.now(); renderCur();
+  if (!output) return;
+  const ms = stepMs();
+  for (const ch of [0, 1, 2]) for (const e of P[ch][i]) {
+    if (A.skip.has(e)) { A.skip.delete(e); continue; }                         /* just played by hand: don't double it */
+    jouer(ch, e[0], e[1], Math.max(30, e[2] * ms - 20));
+  }
+  D.lanes.forEach((l, k) => {
+    if (!D.grid[k][i]) return;
+    const key = k + ":" + i;
+    if (D.skip.has(key)) { D.skip.delete(key); return; }
+    jouer(PAD_CH, l.n, 110, 60);
+  });
+}
+/* the step a note played now belongs to: the current one, or the next if we are past its middle */
+function pasVise() {
+  const late = performance.now() - A.stepAt > stepMs() / 2;
+  return { i: (A.cur + (late ? 1 : 0)) % A.len, late };
+}
+/* a key of the MPK while the Mode Aaron is on (it still sounds normally, see onMsg) */
+function aaronKey(note, on, vel) {
+  if (note < 0 || note > 127) return;
+  if (S.ch === PAD_CH) { if (on) drumPad(note); return; }                      /* keys set to the drums: same as the pads */
+  if (A.mode === "pas") {                                                      /* pas à pas: keys held together = one step (a chord) */
+    if (on) {
+      if (!A.rec) return;
+      const i = A.curseur % A.len, pas = P[S.ch][i];
+      const old = pas.findIndex((e) => e[0] === note); if (old >= 0) pas.splice(old, 1);
+      pas.push([note, S.vel || vel, 1]); A.tenues.add(note);
+      renderGrille(); log(`${NOM_P[S.ch]} : ${nn(note)} au pas ${i + 1} (pas à pas)`);
+    } else if (A.tenues.delete(note) && A.tenues.size === 0) { avancer(); save(); }   /* everything released: next step */
+    return;
+  }
+  if (on) {
+    if (!A.rec || !A.play || A.cur < 0) return;                                  /* records only while the loop plays */
+    const { i, late } = pasVise(), pas = P[S.ch][i];
+    const old = pas.findIndex((e) => e[0] === note); if (old >= 0) pas.splice(old, 1);
+    const e = [note, S.vel || vel, 1]; pas.push(e);
+    if (late) A.skip.add(e);
+    A.enCours.set(note, { e, onAt: performance.now() });
+    renderGrille(); log(`${NOM_P[S.ch]} : ${nn(note)} enregistrée au pas ${i + 1}`);
+  } else {
+    const r = A.enCours.get(note); if (!r) return;
+    A.enCours.delete(note);
+    r.e[2] = Math.max(1, Math.min(A.len, Math.round((performance.now() - r.onAt) / stepMs())));
+    renderGrille(); save();
+  }
+}
+/* a pad hit while the Mode Aaron is on: learn a lane's sound, or record the hit on the nearest step */
+function drumPad(note) {
+  if (D.learn >= 0) { D.lanes[D.learn].n = note; D.lanes[D.learn].nom = nomBat(note); log(`Batterie : ligne ${D.learn + 1} = ${nomBat(note)}`); D.learn = -1; renderGrille(); save(); return; }
+  if (A.mode === "pas") {                                                      /* pas à pas: pads hit within 150 ms = same step */
+    if (!A.rec) return;
+    const k = ligneBat(note), i = A.curseur % A.len;
+    D.grid[k][i] = true;
+    clearTimeout(A.batT); A.batT = setTimeout(() => { A.batT = 0; avancer(); }, 150);
+    renderGrille(); save(); log(`Batterie : ${D.lanes[k].nom} au pas ${i + 1} (pas à pas)`);
+    return;
+  }
+  if (!A.rec || !A.play || A.cur < 0) return;                                  /* records only while the loop plays */
+  const k = ligneBat(note);                                                    /* any sound: its own line, created if needed */
+  const { i, late } = pasVise();
+  D.grid[k][i] = true; if (late) D.skip.add(k + ":" + i);
+  renderGrille(); save(); log(`Batterie : ${D.lanes[k].nom} enregistrée au pas ${i + 1}`);
+}
+function avancer() { A.curseur = (A.curseur + 1) % A.len; renderCur(); }
+function aaronSilence() {
+  for (const [key, t] of A.sounding) { clearTimeout(t); const [ch, n] = key.split(":").map(Number); send([0x80 | ch, n, 0]); if (ch !== 9) lightFm(n, false); }
+  A.sounding.clear(); A.enCours.clear();
+}
+function effacerPiste(ch) {
+  if (ch === PAD_CH) D.grid = D.lanes.map(() => Array(MAXP).fill(false)); else P[ch] = videP();
+  renderGrille(); save(); log(`${ch === PAD_CH ? "Batterie" : NOM_P[ch]} effacée`);
+}
+function aaronClear() { effacerPiste(S.ch); }
+/* the FM-1's MIDI clock drives the steps (6 ticks = 1/16); without it, the page's own tempo */
+function aaronClock(b, t) {
+  if (b === 0xFA) { A.ticks = 0; A.pos = 0; return; }                         /* START */
+  if (b !== 0xF8) return;
+  const now = performance.now();
+  if (A.lastClock && now - A.lastClock < 200) A.clockIv = A.clockIv ? A.clockIv * 0.9 + (now - A.lastClock) * 0.1 : now - A.lastClock;
+  A.lastClock = now;
+  if (A.on && A.play && A.ticks % 6 === 0) seqStep();
+  A.ticks++;
+}
+/* ================= the page = MIDI clock master: 24 ticks per beat at A.bpm, sent to the FM-1 (GLO → SYSTEM → SYNC = USB,
+   CLOCK OUT off). Ticks are timestamped ~120 ms ahead so the tempo stays even; a worker drives the loop because the
+   page's own timers get slowed down when the window is hidden. No START / STOP: the FM-1 only takes the tempo. ================= */
+let hNext = 0, tempoSaveT = 0;
+function horloge() {
+  if (!output) { hNext = 0; return; }
+  const now = performance.now(), iv = 60000 / A.bpm / 24;
+  if (!hNext || hNext < now - 40) hNext = now + 5;
+  while (hNext < now + 120) { output.send([0xF8], hNext); hNext += iv; }
+}
+const tic = new Worker(URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 20)"], { type: "text/javascript" })));
+tic.onmessage = horloge;
+/* MPK K3 (0-127) → 40-240 BPM, the FM-1's own range */
+function tempoK3(v) {
+  A.bpm = 40 + Math.round(v * 200 / 127); $("aBpm").value = A.bpm;
+  $("epSrc").textContent = "MPK mini · K3"; $("epCc").textContent = "horloge";
+  $("epCible").innerHTML = `Tempo <small>· ${clockOk() ? "le FM-1 envoie sa propre horloge" : "FM-1"}</small>`;
+  $("epBarre").style.width = ((A.bpm - 40) / 200 * 100).toFixed(1) + "%"; $("epVal").textContent = A.bpm;
+  $("ecranPot").classList.add("vu"); clearTimeout(epT); epT = setTimeout(() => $("ecranPot").classList.remove("vu"), 2500);
+  clearTimeout(tempoSaveT); tempoSaveT = setTimeout(save, 500);
+}
+setInterval(() => {
+  const now = performance.now();
+  $("aClock").textContent = clockOk() ? `horloge du FM-1 · ${Math.round(60000 / (A.clockIv * 24))} BPM` : `tempo · ${A.bpm} BPM (envoyé au FM-1)`;
+  if (!A.on || !A.play || clockOk()) { A.nextTime = 0; return; }
+  if (!A.nextTime || now - A.nextTime > 1000) A.nextTime = now;
+  while (now >= A.nextTime) { seqStep(); A.nextTime += 60000 / A.bpm / 4; }
+}, 4);
+function cellule(box, i, cls, txt, onclick, title) {
+  const c = document.createElement("div");
+  c.className = "pas" + (i % 4 === 0 ? " q" : "") + (cls ? " " + cls : "") + (i === A.cur ? " cur" : "") + (A.mode === "pas" && i === A.curseur ? " saisie" : "");
+  c.dataset.i = i; if (txt) c.textContent = txt; if (title) c.title = title; c.onclick = onclick;
+  c.oncontextmenu = (e) => {
+    e.preventDefault(); A.curseur = i; A.cible = c.dataset.l; renderCur();
+    log(A.clip ? `Coller ici : ${nomLigne(A.cible)}, pas ${i + 1}` : `Pas à pas : prochaine note au pas ${i + 1}`);
+  };
+  box.append(c); return c;
+}
+function etiquette(box, html, cls, onclick, title) {
+  const d = document.createElement("div"); d.className = "lane" + (cls ? " " + cls : ""); d.innerHTML = html;
+  if (title) d.title = title; if (onclick) d.onclick = onclick; box.append(d);
+}
+function renderGrille() {
+  /* the tracks one under the other: Piste 1, 2, 3, then the 4 drum lanes; one row per bar */
+  const box = $("aGrille"); box.replaceChildren();
+  queueMicrotask(renderCur);                                                   /* selection + paste point on the new cells, once drawn */
+  const mes = A.len / 16;
+  /* « Une mesure »: only the bar being followed (its number next to each name), else all of them */
+  const une = A.vue === "une", bars = une ? [A.barAff = barSuivie()] : [...Array(mes).keys()];
+  const numMes = (m) => une && mes > 1 ? ` ${m + 1}/${mes}` : "";
+  for (const ch of [0, 1, 2]) {
+    for (const m of bars) {
+      if (m === bars[0]) etiquette(box, `${NOM_P[ch]}<small>${S.ch === ch ? "◀ MPK" : ""}${numMes(m)}</small>`, S.ch === ch ? "sel" : "",
+        () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste");
+      else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite");
+      for (let j = 0; j < 16; j++) {
+        const i = m * 16 + j, tri = [...P[ch][i]].sort((x, y) => x[0] - y[0]);
+        cellule(box, i, tri.length ? "on" : "", "",
+          () => { P[ch][i] = []; renderGrille(); save(); }, tri.length ? tri.map((e) => nn(e[0])).join(" ") + " · clic : vider ce pas" : `pas ${i + 1}`);
+        Object.assign(box.lastChild.dataset, { t: ch, l: "p" + ch });
+      }
+    }
+  }
+  /* the drum track's title: same as Piste 1-3, click = the MPK keys play the drums */
+  etiquette(box, `Batterie<small>${S.ch === PAD_CH ? "◀ MPK" : ""}</small>`, "bat titreBat" + (S.ch === PAD_CH ? " sel" : ""),
+    () => { setTrack(PAD_CH); renderGrille(); }, "clic : les touches du MPK jouent et enregistrent la batterie (les pads le font toujours)");
+  for (let j = 0; j < 16; j++) box.append(document.createElement("div"));      /* empty cells: the title row keeps the grid's shape */
+  D.lanes.forEach((l, k) => {
+    for (const m of bars) {
+      if (m === bars[0]) {
+        etiquette(box, `${l.nom}<small>${D.learn === k ? "tape un pad…" : l.n}${numMes(m)} <b class="moins" title="enlever cette ligne">✕</b></small>`, "bat" + (D.learn === k ? " learn" : ""),
+          (e) => {
+            if (e.target.classList.contains("moins")) { D.lanes.splice(k, 1); D.grid.splice(k, 1); D.learn = -1; renderGrille(); save(); return; }
+            D.learn = D.learn === k ? -1 : k; renderGrille();
+          }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne");
+      } else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite bat");      for (let j = 0; j < 16; j++) {
+        const i = m * 16 + j;
+        cellule(box, i, D.grid[k][i] ? "on bat" : "bat", "", () => { D.grid[k][i] = !D.grid[k][i]; renderGrille(); save(); }, `${l.nom}, pas ${i + 1}`);
+        Object.assign(box.lastChild.dataset, { t: PAD_CH, l: "b" + k });
+      }
+    }
+  });
+}
+/* ---- copy-paste: drag along ONE line (a track, or a drum lane) to select steps; right-click = where to paste;
+   pasting replaces the steps there exactly (empty ones included), then the point moves on just after ---- */
+const nomLigne = (l) => !l ? "?" : l[0] === "p" ? NOM_P[+l.slice(1)] : (D.lanes[+l.slice(1)]?.nom || "batterie");
+function lirePas(l, i) { const k = +l.slice(1); return l[0] === "p" ? P[k][i].map((e) => [...e]) : !!D.grid[k]?.[i]; }
+function ecrirePas(l, i, v) { const k = +l.slice(1); if (l[0] === "p") P[k][i] = v.map((e) => [...e]); else if (D.grid[k]) D.grid[k][i] = v; }
+/* paste goes to the right-clicked line if it is the same kind (track ↔ track, drums ↔ drums), else back onto the copied line */
+function ligneCollage() { return A.clip && A.cible && A.cible[0] === A.clip.l[0] ? A.cible : A.clip?.l; }
+function copier() {
+  if (!A.sel) { log("Copier : glisse d'abord sur une ligne de la grille pour choisir des pas"); return; }
+  const { l, a, b } = A.sel;
+  A.clip = { l, pas: Array.from({ length: b - a + 1 }, (_, j) => lirePas(l, a + j)) };
+  if (A.cible == null || A.cible[0] !== l[0]) { A.cible = l; }
+  if (A.curseur >= a && A.curseur <= b) A.curseur = (b + 1) % A.len;          /* by default the point is right after the selection */
+  renderCur(); log(`Copié : ${nomLigne(l)}, pas ${a + 1} à ${b + 1} (${b - a + 1} pas) · clic droit = où coller, puis Coller`);
+}
+function coller() {
+  if (!A.clip) { log("Coller : rien de copié"); return; }
+  const l = ligneCollage(), n = A.clip.pas.length, de = A.curseur % A.len;
+  const fin = Math.min(A.len, de + n);                                          /* never past the end of the loop */
+  for (let j = 0; de + j < fin; j++) ecrirePas(l, de + j, A.clip.pas[j]);
+  A.curseur = fin % A.len; A.sel = null;
+  renderGrille(); renderCur(); save();
+  log(`Collé : ${nomLigne(l)}, pas ${de + 1} à ${fin}${fin - de < n ? ` (coupé à la fin de la boucle, ${n - (fin - de)} pas en trop)` : ""} · prochain collage au pas ${A.curseur + 1}`);
+}
+$("aGrille").addEventListener("mousedown", (e) => {
+  const c = e.target.closest(".pas"); if (!c || e.button !== 0) return;
+  A.glisse = { l: c.dataset.l, i0: +c.dataset.i, bouge: false };
+});
+$("aGrille").addEventListener("mouseover", (e) => {
+  const g = A.glisse, c = e.target.closest(".pas"); if (!g || !c || c.dataset.l !== g.l) return;
+  const i = +c.dataset.i; if (i === g.i0 && !g.bouge) return;
+  g.bouge = true; A.sel = { l: g.l, a: Math.min(g.i0, i), b: Math.max(g.i0, i) }; renderCur();
+});
+addEventListener("mouseup", () => {
+  const g = A.glisse; A.glisse = null; if (!g) return;
+  if (g.bouge) { A.sansClic = true; log(`Sélection : ${nomLigne(A.sel.l)}, pas ${A.sel.a + 1} à ${A.sel.b + 1} · Copier (Ctrl+C)`); }
+  else if (A.sel) { A.sel = null; renderCur(); }                               /* a plain click drops the selection */
+});
+$("aGrille").addEventListener("click", (e) => { if (A.sansClic) { A.sansClic = false; e.stopPropagation(); } }, true);   /* a drag is not a click on a step */
+$("aCopier").onclick = copier;
+$("aColler").onclick = coller;
+addEventListener("keydown", (e) => {
+  if (!A.on || !(e.ctrlKey || e.metaKey) || e.target.tagName === "INPUT") return;
+  if (e.key === "c" || e.key === "C") { e.preventDefault(); copier(); }
+  else if (e.key === "v" || e.key === "V") { e.preventDefault(); coller(); }
+});
+/* the step followed: the blue cursor in pas à pas, else the step being played */
+function pasSuivi() { return A.mode === "pas" ? A.curseur : Math.max(0, A.cur); }
+function barSuivie() { return Math.floor(pasSuivi() % A.len / 16); }
+function renderCur() {
+  if (A.vue === "une" && barSuivie() !== A.barAff) { renderGrille(); }       /* next bar: redraw (the marks come with it) */
+  document.querySelectorAll("#aGrille .pas").forEach((c) => {
+    const i = +c.dataset.i;
+    c.classList.toggle("cur", i === A.cur);
+    /* blue point: column-wide in pas à pas; with something copied, on the line it will be pasted to */
+    c.classList.toggle("saisie", i === A.curseur && (A.mode === "pas" || (A.clip && c.dataset.l === ligneCollage())));
+    c.classList.toggle("choisi", !!A.sel && c.dataset.l === A.sel.l && i >= A.sel.a && i <= A.sel.b);
+  });
+  const suivi = pasSuivi() % A.len + ":" + S.ch;
+  if (A.vue === "tout" && A.len > 16 && suivi !== A.dejaSuivi) {                 /* only when it moves: editing elsewhere doesn't jump */
+    A.dejaSuivi = suivi;                                        /* all bars: scroll the band so the followed step stays in sight */
+    const c = document.querySelector(`#aGrille .pas[data-i="${pasSuivi() % A.len}"][data-t="${S.ch}"]`), box = $("aaron");   /* the row of the track the MPK plays */
+    if (c) {
+      const r = c.getBoundingClientRect(), b = box.getBoundingClientRect();
+      if (r.top < b.top) box.scrollTop -= b.top - r.top + 4;
+      else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 4;
+    }
+  }
+}
+function renderA() {
+  document.querySelectorAll("#aLen button").forEach((b) => b.classList.toggle("on", +b.dataset.v === A.len));
+  document.querySelectorAll("#aMode button").forEach((b) => b.classList.toggle("on", b.dataset.v === A.mode));
+  $("aSaut").classList.toggle("cache", A.mode !== "pas");
+  document.querySelectorAll("#aVue button").forEach((b) => b.classList.toggle("on", b.dataset.v === A.vue));
+  $("aRec").classList.toggle("on", A.rec); $("aBpm").value = A.bpm;
+  $("aPlay").textContent = A.play ? "⏸" : "▶"; $("aPlay").classList.toggle("on", A.play);
+  $("aaronBtn").classList.toggle("on", A.on); document.body.classList.toggle("aaron", A.on);
+  renderGrille(); saveA();
+}
+function setAaron(on) { if (!on) { aaronSilence(); A.play = false; } A.on = on; if (on) { panic(); A.pos = 0; A.cur = -1; } renderA(); log(on ? "Mode Aaron : ▶ pour lancer la boucle, « ● Enr. » pour enregistrer" : "Mode Aaron coupé"); }
+/* transport: play / pause keeps the position, stop goes back to the start */
+function lecture(on) {
+  A.play = on; A.nextTime = 0;
+  if (!on) aaronSilence();
+  renderA(); renderCur(); log(on ? `Lecture (pas ${A.pos % A.len + 1})` : `Pause au pas ${A.cur + 1}`);
+}
+function stop() { A.play = false; aaronSilence(); A.pos = 0; A.cur = -1; A.ticks = 0; A.curseur = 0; renderA(); renderCur(); log("Stop : retour au début"); }
+$("aPlay").onclick = () => lecture(!A.play);
+$("aStop").onclick = stop;
+$("aLen").onclick = (e) => { const b = e.target.closest("button"); if (b) { A.len = +b.dataset.v; A.pos = A.pos % A.len; A.curseur %= A.len; renderA(); } };
+$("aMode").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  A.mode = b.dataset.v; A.tenues.clear(); A.enCours.clear(); renderA();
+  log(A.mode === "pas" ? `Pas à pas : avec « ● Enr. », chaque note ou accord va dans la case suivante (curseur bleu, pas ${A.curseur + 1})` : "En direct : les notes se rangent au pas où tu les joues");
+};
+$("aVue").onclick = (e) => { const b = e.target.closest("button"); if (b) { A.vue = b.dataset.v; renderA(); renderCur(); } };
+$("aSaut").onclick =() => { if (A.mode === "pas") { avancer(); log(`Pas à pas : silence, prochaine note au pas ${A.curseur + 1}`); } };
+$("aRec").onclick = () => { A.rec = !A.rec; renderA(); log(A.rec ? "Enregistrement : ce que tu joues s'ajoute à la grille" : "Enregistrement arrêté"); };
+$("aBpm").onchange = () => { A.bpm = Math.max(40, Math.min(240, +$("aBpm").value || 100)); renderA(); };
+$("aClear").onclick = () => { for (const ch of [0, 1, 2]) P[ch] = videP(); D.grid = D.lanes.map(() => Array(MAXP).fill(false)); renderGrille(); save(); log("Grille effacée"); };
+$("aaronBtn").onclick = () => setAaron(!A.on);
+
+/* reload by itself when index.html changes on disk (served by http.server, which sends Last-Modified) */
+let version = null;
+setInterval(async () => {
+  try {
+    const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+    const v = r.headers.get("Last-Modified");
+    if (version && v && v !== version && held.size === 0) location.reload();
+    version = v || version;
+  } catch {}
+}, 2000);
+
+/* ================= Apprendre MIDI: click « Apprendre MIDI », click a button of the page, press a button / pad of a controller.
+   From then on that control presses the page's button (and no longer plays a note). Saved in localStorage (midiLiens). ================= */
+function cleBouton(b) {
+  if (b.id) return "#" + b.id;
+  const p = b.parentElement.closest("[id]");
+  return "#" + p.id + " [" + (b.dataset.v ?? b.dataset.ch ?? b.dataset.b ?? b.dataset.m ?? b.textContent.trim()) + "]";
+}
+function boutonDe(cle) {
+  const m = cle.match(/^#(\S+)(?: \[(.*)\])?$/); if (!m) return null;
+  const p = document.getElementById(m[1]); if (!p) return null;
+  return m[2] === undefined ? p : [...p.querySelectorAll("button")].find((b) => cleBouton(b) === cle) || null;
+}
+const nomBouton = (b) => b ? (b.textContent.trim() || b.title) : "?";
+function nomControle(k) { const [port, t, ch, n] = k.split("|"); return `${port.replace(/\s*\d+$/, "")} ${t === "n" ? "note " + n : "CC" + n}${+ch === 9 ? "" : " (canal " + (+ch + 1) + ")"}`; }
+function marquerLies() {
+  const lies = new Set(Object.values(ML.liens));
+  document.querySelectorAll("header button, #aaron button").forEach((b) => {
+    b.classList.toggle("lie", lies.has(cleBouton(b)));
+    b.classList.toggle("cible", ML.on && ML.cible === cleBouton(b));
+  });
+}
+function setApprendre(on) {
+  ML.on = on; ML.cible = null;
+  $("mlBtn").classList.toggle("on", on); document.body.classList.toggle("apprend", on); marquerLies();
+  log(on ? "Apprendre MIDI : clique sur un bouton de la page (Échap = fini)" : "Apprendre MIDI terminé");
+}
+function oublier(cle) {
+  for (const k of Object.keys(ML.liens)) if (ML.liens[k] === cle) delete ML.liens[k];
+  save(); marquerLies(); log(`« ${nomBouton(boutonDe(cle))} » n'a plus de commande MIDI`);
+}
+/* in learn mode, a click on a button of the page picks it instead of pressing it */
+document.addEventListener("click", (e) => {
+  if (!ML.on) return;
+  const b = e.target.closest("header button, #aaron button");
+  if (!b || b.id === "mlBtn") return;
+  e.preventDefault(); e.stopPropagation();
+  ML.cible = cleBouton(b); marquerLies();
+  const deja = Object.keys(ML.liens).filter((k) => ML.liens[k] === ML.cible).map(nomControle);
+  log(`« ${nomBouton(b)} » : appuie sur un bouton ou un pad du contrôleur${deja.length ? " (déjà : " + deja.join(", ") + " · Suppr = oublier)" : ""}`);
+}, true);
+/* every MIDI message from the MPK / SMC-PAD goes through here first; true = it was a learned control (eaten) */
+function midiAppris(port, d) {
+  const st = d[0] & 0xF0, ch = d[0] & 0x0F, k = (t) => `${port}|${t}|${ch}|${d[1]}`;
+  const appui = (st === 0x90 && d[2] > 0) ? "n" : (st === 0xB0 && d[2] > 0) ? "c" : null;
+  if (ML.on && ML.cible && appui) {
+    for (const x of [k("n"), k("c")]) delete ML.liens[x];
+    ML.liens[k(appui)] = ML.cible;
+    const b = boutonDe(ML.cible); ML.cible = null; save(); marquerLies();
+    log(`${nomControle(k(appui))} → « ${nomBouton(b)} » (clique sur un autre bouton, ou Échap)`);
+    return true;
+  }
+  if (st === 0x80 || (st === 0x90 && d[2] === 0)) return !!ML.liens[k("n")];      /* release of a learned pad */
+  if (st === 0xB0 && d[2] === 0) return !!ML.liens[k("c")];                     /* release of a learned button */
+  const cle = appui && ML.liens[k(appui)];
+  if (!cle) return false;
+  const b = boutonDe(cle); if (b) b.click();
+  return true;
+}
+$("mlBtn").onclick = () => setApprendre(!ML.on);
+
+render(); renderA(); marquerLies();
+if (!navigator.requestMIDIAccess) log("Ce navigateur n'a pas le MIDI : ouvre la page dans Chrome ou Edge.");
+/* SysEx is needed to talk to SLOOP (sections); if Chrome's SysEx permission is refused, the page still works without it */
+else navigator.requestMIDIAccess({ sysex: true }).then((a) => ({ a, sx: true }), () => navigator.requestMIDIAccess({ sysex: false }).then((a) => ({ a, sx: false }))).then(({ a, sx }) => {
+  access = a; SX.ok = sx; refreshPorts(); a.onstatechange = refreshPorts;
+  log(sx ? "prêt" : "prêt · SysEx refusé : les pads Section ne peuvent pas parler au FM-1");
+}, (err) => log("MIDI refusé : " + err.message));
+</script>
+</body>
+</html>

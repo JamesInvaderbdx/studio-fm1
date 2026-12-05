@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écrans</title>
+<style>
+  :root { --bg:#05070a; --card:#11141a; --line:#232933; --fg:#e8ecf1; --dim:#8a94a3; --acc:#ff8a2a; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:var(--bg); color:var(--fg); font:13px/1.3 system-ui, "Segoe UI", sans-serif; display:flex; flex-direction:column; overflow:hidden; }
+  header { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:6px 12px; background:var(--card); border-bottom:1px solid var(--line); }
+  h1 { font-size:15px; margin:0; font-weight:600; }
+  label { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:12px; }
+  select { background:#0d1015; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 6px; font:inherit; max-width:260px; }
+  input[type=range] { width:100px; accent-color:var(--acc); }
+  button, a.btn { background:#1e242c; color:var(--fg); border:1px solid var(--line); border-radius:7px; padding:5px 11px; font:inherit; cursor:pointer; text-decoration:none; }
+  button.on { background:var(--acc); color:#111; border-color:var(--acc); font-weight:600; }
+  #etat { margin-left:auto; color:var(--dim); font-size:12px; font-variant-numeric:tabular-nums; }
+  #zone { flex:1; min-height:0; display:grid; gap:6px; padding:6px; }
+  #zone.v { grid-template-rows: 1fr 1fr 1fr; } #zone.h { grid-template-columns: 1fr 1fr 1fr; }
+  #envBox { background: linear-gradient(#0d1a17, #060b0a); }
+  .ecran { position:relative; border-radius:6px; overflow:hidden; min-height:0; }
+  #scopeBox { background: radial-gradient(120% 90% at 50% 40%, #3b8df0 0%, #1d63c8 55%, #12428f 100%); }
+  #specBox { background: linear-gradient(#10141b, #07090d); }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .tag { position:absolute; left:10px; top:6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:rgba(255,255,255,.65); pointer-events:none; }
+  #depart { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:2; }
+  #depart button { font-size:16px; padding:12px 22px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Écrans</h1>
+  <label>Source <select id="src"></select></label>
+  <label>Oscillo : durée <input type="range" id="duree" min="5" max="80" value="20"></label>
+  <label>Zoom <input type="range" id="zoom" min="1" max="12" value="3"></label>
+  <label>Enveloppe : durée <input type="range" id="envDur" min="1" max="10" value="3"></label>
+  <label>Spectre : réactivité <input type="range" id="reac" min="1" max="10" value="7"></label>
+  <label>Hauteur <input type="range" id="haut" min="-40" max="30" value="5"></label>
+  <button id="sens">Vertical</button>
+  <button id="pause">Pause</button>
+  <a class="btn" href="spectre.html">Spectrogramme</a>
+  <span id="etat"></span>
+</header>
+<div id="zone" class="v">
+  <div class="ecran" id="scopeBox"><canvas id="scope"></canvas><span class="tag">oscilloscope · forme d'onde</span></div>
+  <div class="ecran" id="envBox"><canvas id="env"></canvas><span class="tag">enveloppe · volume dans le temps</span></div>
+  <div class="ecran" id="specBox"><canvas id="spec"></canvas><span class="tag">spectre · filtre</span></div>
+  <div id="depart"><button id="go">Démarrer l'écoute</button></div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const saved = JSON.parse(localStorage.getItem("ecrans") || "{}");
+const spectreSaved = JSON.parse(localStorage.getItem("spectre") || "{}");
+["duree", "zoom", "envDur", "reac", "haut"].forEach((k) => { if (saved[k] != null) $(k).value = saved[k]; });
+let sens = innerWidth > innerHeight * 1.6 ? "h" : "v";   /* follows the window's shape at load: wide = side by side */
+const store = () => localStorage.setItem("ecrans", JSON.stringify({ src: saved.src, duree: +$("duree").value, zoom: +$("zoom").value, envDur: +$("envDur").value, reac: +$("reac").value, haut: +$("haut").value, sens }));
+["duree", "zoom", "envDur", "reac", "haut"].forEach((k) => $(k).oninput = () => { store(); if (anF) anF.smoothingTimeConstant = smooth(); });
+const smooth = () => Math.max(0, 0.86 - $("reac").value * 0.08);      /* reactivity 1 = calm, 10 = instant */
+const fall = () => 0.3 + $("reac").value * 0.6;                           /* dB the curve may drop per frame */
+function applySens() { $("zone").className = sens; $("sens").textContent = sens === "v" ? "Vertical" : "Côte à côte"; store(); }
+$("sens").onclick = () => { sens = sens === "v" ? "h" : "v"; applySens(); };
+applySens();
+
+let ctx = null, anT = null, anF = null, stream = null, td = null, fd = null, paused = false;
+const FMIN = 20, FMAX = 20000, DBMIN = -96, DBMAX = 0;
+
+function fit(c) {
+  const r = c.parentElement.getBoundingClientRect(), d = devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  return [w, h, d];
+}
+
+/* ---------- oscilloscope: white trace with glow on blue, triggered on a rising zero crossing */
+function drawScope() {
+  const c = $("scope"), g = c.getContext("2d"), [W, H, d] = fit(c);
+  g.clearRect(0, 0, W, H);
+  /* graticule */
+  g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1;
+  for (let i = 1; i < 10; i++) { const x = Math.round(W * i / 10) + .5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (let i = 1; i < 8; i++) { const y = Math.round(H * i / 8) + .5; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.strokeStyle = "rgba(255,255,255,.28)"; g.beginPath(); g.moveTo(0, H / 2 + .5); g.lineTo(W, H / 2 + .5); g.stroke();
+  if (!anT) return;
+  const n = Math.min(td.length - 1, Math.round(ctx.sampleRate * $("duree").value / 1000));
+  /* trigger: first rising crossing in the first half of the buffer */
+  let t0 = 0;
+  for (let i = 1; i < td.length - n; i++) if (td[i - 1] < 0 && td[i] >= 0) { t0 = i; break; }
+  const k = +$("zoom").value * 0.5;
+  g.lineJoin = "round"; g.lineCap = "round";
+  for (const [w, a] of [[9 * d, .10], [4.5 * d, .22], [1.8 * d, 1]]) {
+    g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = w; g.beginPath();
+    for (let x = 0; x < W; x++) {
+      const s = td[t0 + Math.floor(x / W * n)] * k;
+      const y = H / 2 - Math.max(-1, Math.min(1, s)) * (H * .46);
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+}
+
+
+/* ---------- envelope: peak level of the signal over the last seconds, scrolling right to left */
+const ENV_HZ = 120;                                  /* points per second kept */
+let envBuf = new Float32Array(ENV_HZ * 10), envPos = 0, lastT = 0;
+function feedEnv() {
+  if (!anT || paused) return;
+  const now = ctx.currentTime;
+  if (!lastT) { lastT = now; return; }
+  const steps = Math.min(envBuf.length, Math.round((now - lastT) * ENV_HZ));
+  if (steps < 1) return;
+  /* the newest samples of the time buffer, cut into `steps` slices, peak of each */
+  const n = Math.min(td.length, Math.round((now - lastT) * ctx.sampleRate)), base = td.length - n;
+  for (let k = 0; k < steps; k++) {
+    /* each point looks back at least 15 ms, longer than one period of a low note: no teeth on a held note */
+    let p = 0; const b = base + Math.floor((k + 1) * n / steps), a = Math.max(0, Math.min(base + Math.floor(k * n / steps), b - Math.round(0.015 * ctx.sampleRate)));
+    for (let i = a; i < b; i++) { const v = Math.abs(td[i]); if (v > p) p = v; }
+    envBuf[envPos] = p; envPos = (envPos + 1) % envBuf.length;
+  }
+  lastT += steps / ENV_HZ;
+}
+function drawEnv() {
+  const c = $("env"), g = c.getContext("2d"), [W, H, d] = fit(c);
+  g.clearRect(0, 0, W, H);
+  const secs = +$("envDur").value, pts = Math.round(secs * ENV_HZ);
+  g.font = `${10 * d}px system-ui, Segoe UI, sans-serif`; g.textBaseline = "bottom";
+  for (let s = 0; s <= secs; s++) {
+    const x = Math.round(W - s / secs * W) + .5;
+    g.strokeStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    if (s) { g.fillStyle = "rgba(255,255,255,.35)"; g.fillText("−" + s + " s", x + 3 * d, H - 3 * d); }
+  }
+  /* level in dB, from -60 (bottom) to 0 (top): attack, decay, sustain, release read as shapes */
+  for (const db of [-48, -36, -24, -12]) {
+    const y = Math.round(-db / 60 * H) + .5;
+    g.strokeStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.28)"; g.fillText(db + " dB", 4 * d, y - 2 * d);
+  }
+  const Y = (v) => { const db = 20 * Math.log10(v + 1e-9); return Math.min(H, Math.max(0, -db / 60 * H)); };
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "rgba(80,240,190,.95)"); grad.addColorStop(1, "rgba(20,140,110,.10)");
+  g.beginPath(); g.moveTo(W, H);
+  for (let k = 0; k < pts; k++) {
+    const v = envBuf[(envPos - 1 - k + envBuf.length * 2) % envBuf.length];
+    g.lineTo(W - (k / pts) * W, Y(v));
+  }
+  g.lineTo(0, H); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath();
+  for (let k = 0; k < pts; k++) {
+    const v = envBuf[(envPos - 1 - k + envBuf.length * 2) % envBuf.length], x = W - (k / pts) * W;
+    k ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v));
+  }
+  g.strokeStyle = "#b9ffe9"; g.lineWidth = 1.5 * d; g.stroke();
+}
+
+/* ---------- spectrum: orange filled curve, log frequency, peak hold */
+let peaks = null, disp = null, pre = null, raw = null;
+const OCT = 1 / 3, TILT = 4.5;   /* band width (octave), slope (dB/oct), fall speed (dB per frame) */
+const xOf = (f, W) => Math.log(f / FMIN) / Math.log(FMAX / FMIN) * W;
+function drawSpec() {
+  const c = $("spec"), g = c.getContext("2d"), [W, H, d] = fit(c);
+  g.clearRect(0, 0, W, H);
+  g.font = `${10 * d}px system-ui, Segoe UI, sans-serif`; g.textBaseline = "bottom";
+  for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
+    const x = Math.round(xOf(f, W)) + .5;
+    g.strokeStyle = "rgba(255,255,255,.07)"; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.40)"; g.fillText(f >= 1000 ? f / 1000 + "k" : String(f), x + 3 * d, H - 3 * d);
+  }
+  for (let db = -84; db < 0; db += 12) {
+    const y = Math.round((db - DBMAX) / (DBMIN - DBMAX) * H) + .5;
+    g.strokeStyle = "rgba(255,255,255,.06)"; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.30)"; g.fillText(db + " dB", 4 * d, y - 2 * d);
+  }
+  if (!anF) return;
+  const binHz = ctx.sampleRate / anF.fftSize, N = fd.length;
+  /* power prefix sums, so each pixel can average a whole band cheaply */
+  if (!pre || pre.length !== N + 1) pre = new Float64Array(N + 1);
+  for (let i = 0; i < N; i++) pre[i + 1] = pre[i] + Math.pow(10, fd[i] / 10);
+  if (!peaks || peaks.length !== W) { peaks = new Float32Array(W).fill(DBMIN); disp = new Float32Array(W).fill(DBMIN); raw = new Float64Array(W); }
+  const ys = disp, half = Math.pow(2, OCT / 2);
+  for (let x = 0; x < W; x++) {
+    const f = FMIN * Math.pow(FMAX / FMIN, (x + .5) / W);
+    let i1 = Math.floor(f / half / binHz), i2 = Math.ceil(f * half / binHz);
+    i1 = Math.max(1, Math.min(N - 1, i1)); i2 = Math.max(i1 + 1, Math.min(N, i2));
+    let v = 10 * Math.log10(pre[i2] - pre[i1] + 1e-14);     /* the band's power: every bin in it adds up */
+    v += TILT * Math.log2(f / 1000) + (+$("haut").value);   /* slope like a music analyser, then the height slider */
+    raw[x] = Math.pow(10, v / 10);
+  }
+  /* second pass, in power: spread each band over ±1/3 octave so the gaps between low harmonics fill in */
+  const R = Math.max(1, Math.round(W * (1 / 3) / Math.log2(FMAX / FMIN)));
+  let acc = 0; for (let x = 0; x < Math.min(R, W); x++) acc += raw[x];
+  for (let x = 0; x < W; x++) {
+    if (x + R < W) acc += raw[x + R];
+    if (x - R - 1 >= 0) acc -= raw[x - R - 1];
+    const cnt = Math.min(W - 1, x + R) - Math.max(0, x - R) + 1;
+    let v = 10 * Math.log10(acc / cnt + 1e-14);
+    v = Math.max(DBMIN, Math.min(DBMAX, v));
+    ys[x] = v > ys[x] ? v : Math.max(v, ys[x] - fall());  /* fast up, controlled down */
+    peaks[x] = Math.max(ys[x], peaks[x] - 0.25);
+  }
+  const Y = (v) => (v - DBMAX) / (DBMIN - DBMAX) * H;
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "rgba(255,170,60,.95)"); grad.addColorStop(.5, "rgba(255,120,30,.75)"); grad.addColorStop(1, "rgba(255,90,0,.15)");
+  g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x < W; x++) g.lineTo(x, Y(ys[x]));
+  g.lineTo(W, H); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath(); for (let x = 0; x < W; x++) { const y = Y(ys[x]); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = "#ffd39a"; g.lineWidth = 1.5 * d; g.stroke();
+  g.beginPath(); for (let x = 0; x < W; x++) { const y = Y(peaks[x]); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1 * d; g.stroke();
+}
+
+const NOMS = ["Do","Do#","Ré","Ré#","Mi","Fa","Fa#","Sol","Sol#","La","La#","Si"];
+const noteName = (f) => { if (f < 20) return "—"; const m = Math.round(69 + 12 * Math.log2(f / 440)); return NOMS[(m % 12 + 12) % 12] + (Math.floor(m / 12) - 1); };
+function loop() {
+  requestAnimationFrame(loop);
+  if (anT && !paused) {
+    anT.getFloatTimeDomainData(td); anF.getFloatFrequencyData(fd);
+    let pk = 1; for (let i = 2; i < fd.length; i++) if (fd[i] > fd[pk]) pk = i;
+    const f = pk * ctx.sampleRate / anF.fftSize;
+    let rms = 0; for (let i = 0; i < td.length; i++) rms += td[i] * td[i]; rms = 10 * Math.log10(rms / td.length + 1e-12);
+    $("etat").textContent = rms > -70 ? `${noteName(f)} · ${f < 1000 ? f.toFixed(0) + " Hz" : (f / 1000).toFixed(2) + " kHz"} · ${rms.toFixed(0)} dB RMS` : "silence";
+  }
+  if (!paused) { drawScope(); feedEnv(); drawEnv(); drawSpec(); }
+}
+
+async function listSources() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+  const sel = $("src"); sel.replaceChildren();
+  for (const d of devs) sel.append(new Option(d.label || "entrée " + (sel.options.length + 1), d.deviceId));
+  const pick = devs.find((d) => d.deviceId === saved.src) || devs.find((d) => d.deviceId === spectreSaved.src) || devs.find((d) => /felucca|fm-1/i.test(d.label)) || devs[0];
+  if (pick) sel.value = pick.deviceId;
+}
+async function start(deviceId) {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+  if (!ctx) ctx = new AudioContext({ latencyHint: "interactive" });
+  if (ctx.state === "suspended") await ctx.resume();
+  const s = ctx.createMediaStreamSource(stream);
+  anT = ctx.createAnalyser(); anT.fftSize = 8192; anT.smoothingTimeConstant = 0;
+  anF = ctx.createAnalyser(); anF.fftSize = 8192; anF.smoothingTimeConstant = smooth(); anF.minDecibels = -140; anF.maxDecibels = 0;
+  s.connect(anT); s.connect(anF);                     /* analysed only: nothing goes to the speakers */
+  td = new Float32Array(anT.fftSize); fd = new Float32Array(anF.frequencyBinCount);
+  saved.src = deviceId; store();
+}
+$("go").onclick = async () => {
+  try {
+    await start(saved.src || spectreSaved.src);
+    await listSources();
+    if ($("src").value && $("src").value !== saved.src) await start($("src").value);
+    $("depart").remove();
+  } catch (e) { $("etat").textContent = "micro refusé ou absent : " + e.message; }
+};
+$("src").onchange = () => start($("src").value).catch((e) => { $("etat").textContent = e.message; });
+$("pause").onclick = () => { paused = !paused; $("pause").classList.toggle("on", paused); $("pause").textContent = paused ? "Reprendre" : "Pause"; };
+addEventListener("keydown", (e) => { if (e.key === " ") { e.preventDefault(); $("pause").click(); } });
+navigator.permissions?.query({ name: "microphone" }).then((p) => { if (p.state === "granted") $("go").click(); }).catch(() => {});
+loop();
+</script>
+</body>
+</html>

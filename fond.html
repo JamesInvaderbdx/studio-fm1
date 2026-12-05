@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fond Studio FM-1</title>
+<style>
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; cursor:default; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+"use strict";
+/* Animated wallpaper of the Studio FM-1 desktop: neon sound waves that react to the FM-1's audio
+   (input « Felucca », same choice as the spectrogram). Without sound it keeps moving on its own.
+   Drawn at half resolution and scaled up: the glow hides it and a 5120 px screen stays smooth. */
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const ECH = 0.5;
+let W = 0, H = 0;
+function taille() { W = Math.round(innerWidth * ECH); H = Math.round(innerHeight * ECH); cv.width = W; cv.height = H; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); }
+addEventListener("resize", taille); taille();
+
+/* ---- audio */
+let an = null, ctx = null, temps = null, freq = null;
+async function ecouter() {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    const choix = JSON.parse(localStorage.getItem("spectre") || "{}").src;
+    const d = devs.find((x) => x.deviceId === choix) || devs.find((x) => /felucca|fm-1/i.test(x.label));
+    const flux = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: d ? { exact: d.deviceId } : undefined,
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    ctx = new AudioContext(); if (ctx.state === "suspended") await ctx.resume();
+    an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0.6;
+    ctx.createMediaStreamSource(flux).connect(an);                              /* analysed only, never played */
+    temps = new Float32Array(an.fftSize); freq = new Uint8Array(an.frequencyBinCount);
+  } catch (e) { an = null; }
+}
+navigator.permissions?.query({ name: "microphone" }).then((p) => { if (p.state === "granted") ecouter(); else addEventListener("click", ecouter, { once: true }); }).catch(() => ecouter());
+
+/* ---- what the sound gives each frame: overall level, bass (kick), treble */
+let niveau = 0, basse = 0, aigu = 0, basseLente = 0, flash = 0;
+function mesurer(t) {
+  if (an) {
+    an.getFloatTimeDomainData(temps); an.getByteFrequencyData(freq);
+    let s = 0; for (let i = 0; i < temps.length; i += 4) s += temps[i] * temps[i];
+    const rms = Math.sqrt(s / (temps.length / 4));
+    let b = 0; for (let i = 1; i < 12; i++) b += freq[i]; b /= 11 * 255;              /* ~20-250 Hz */
+    let a = 0; for (let i = 120; i < 400; i++) a += freq[i]; a /= 280 * 255;           /* ~2.5-9 kHz */
+    niveau = niveau * 0.7 + Math.min(1, rms * 4) * 0.3;
+    if (b > basseLente * 1.35 + 0.08 && b > 0.35) flash = 1;                       /* a kick: the whole screen flashes */
+    basseLente = basseLente * 0.95 + b * 0.05; basse = basse * 0.6 + b * 0.4; aigu = aigu * 0.7 + a * 0.3;
+  }
+  /* silence: a slow breathing so the desktop is never dead */
+  const repos = 0.18 + 0.08 * Math.sin(t * 0.0009);
+  if (niveau < 0.02) { niveau = Math.max(niveau, 0); basse = Math.max(basse * 0.95, repos * 0.6); }
+}
+
+/* ---- drawing */
+const NEONS = [190, 300, 120, 330, 55];                                            /* cyan, magenta, green, pink, yellow */
+const parts = [];
+function trace(t, k, hue, amp, decal) {
+  /* one neon wave across the screen: the real waveform when there is sound, mixed with moving sines */
+  const y0 = H * (0.5 + (k - 2) * 0.13 * (1 + basse * 0.6));
+  g.beginPath();
+  const pas = 4;
+  for (let x = 0; x <= W; x += pas) {
+    const u = x / W;
+    let v = Math.sin(u * (6 + k * 2.3) * Math.PI + t * 0.0012 * (1 + k * 0.4) + decal) * 0.35
+          + Math.sin(u * (17 + k) * Math.PI - t * 0.002) * 0.12;
+    if (an) v += temps[Math.floor(u * (temps.length - 1))] * 3.2;
+    const enveloppe = Math.sin(u * Math.PI);                                       /* calm at the edges, wild in the middle */
+    g.lineTo(x, y0 + v * amp * enveloppe);
+  }
+  const coul = `hsl(${hue}, 100%, 60%)`;
+  g.strokeStyle = coul; g.shadowColor = coul;
+  g.lineWidth = 6; g.globalAlpha = 0.25; g.shadowBlur = 30; g.stroke();             /* halo */
+  g.lineWidth = 2.2; g.globalAlpha = 1; g.shadowBlur = 12; g.stroke();               /* tube */
+  g.strokeStyle = "#fff"; g.lineWidth = 0.8; g.shadowBlur = 0; g.globalAlpha = 0.8; g.stroke();   /* white-hot core */
+  g.globalAlpha = 1;
+}
+function barres(t, decHue) {
+  /* mirrored spectrum from the centre line, top and bottom */
+  const n = 96, l = W / n;
+  for (let i = 0; i < n; i++) {
+    const bin = Math.floor(Math.pow(i / n, 1.8) * 500) + 1;
+    let v = an ? freq[bin] / 255 : 0.15 + 0.12 * Math.sin(t * 0.002 + i * 0.35);
+    v = Math.pow(v, 1.6);
+    const h = v * H * 0.42, hue = (decHue + i * 3) % 360;
+    g.fillStyle = `hsla(${hue}, 100%, 55%, ${0.10 + v * 0.35})`;
+    g.fillRect(i * l + 1, H / 2 - h, l - 2, h); g.fillRect(i * l + 1, H / 2, l - 2, h);
+    if (v > 0.25) { g.fillStyle = `hsla(${hue}, 100%, 75%, .9)`; g.fillRect(i * l + 1, H / 2 - h - 2, l - 2, 2); g.fillRect(i * l + 1, H / 2 + h, l - 2, 2); }
+  }
+}
+function anneaux(t, decHue) {
+  /* on a kick: neon rings burst out of the centre, and sparks fly */
+  if (flash > 0.95) {
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 9;
+      parts.push({ x: W / 2, y: H / 2, vx: Math.cos(a) * s * 2.2, vy: Math.sin(a) * s, vie: 1, hue: NEONS[i % NEONS.length] });
+    }
+  }
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.vy *= 0.985; p.vie -= 0.012;
+    if (p.vie <= 0) { parts.splice(i, 1); continue; }
+    g.fillStyle = `hsla(${p.hue}, 100%, 65%, ${p.vie})`; g.fillRect(p.x, p.y, 3, 3);
+  }
+  const r = (1 - flash) * W * 0.6;
+  if (flash > 0.02) {
+    g.strokeStyle = `hsla(${decHue}, 100%, 65%, ${flash})`; g.lineWidth = 3 + flash * 8;
+    g.shadowColor = g.strokeStyle; g.shadowBlur = 25;
+    g.beginPath(); g.ellipse(W / 2, H / 2, r, r * 0.28, 0, 0, Math.PI * 2); g.stroke(); g.shadowBlur = 0;
+  }
+}
+function grille(t) {
+  /* retro neon floor in perspective, scrolling with the beat */
+  g.strokeStyle = "rgba(255, 40, 200, .18)"; g.lineWidth = 1;
+  const hor = H * 0.62, vit = (t * 0.00025 * (1 + basse * 3)) % 1;
+  for (let i = 0; i < 14; i++) { const z = (i + vit) / 14, y = hor + (H - hor) * z * z; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  for (let i = -20; i <= 20; i++) { g.beginPath(); g.moveTo(W / 2 + i * W * 0.012, hor); g.lineTo(W / 2 + i * W * 0.09, H); g.stroke(); }
+}
+
+function image(t) {
+  requestAnimationFrame(image);
+  mesurer(t);
+  const decHue = (t * 0.02) % 360;
+  /* trails: the previous frame fades instead of being erased */
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = `rgba(0, 0, 0, ${0.22 + flash * 0.3})`; g.fillRect(0, 0, W, H);
+  if (flash > 0.02) {                                                             /* the flash itself */
+    g.fillStyle = `hsla(${(decHue + 180) % 360}, 100%, 50%, ${flash * 0.22})`; g.fillRect(0, 0, W, H);
+  }
+  g.globalCompositeOperation = "lighter";
+  grille(t);
+  barres(t, decHue);
+  const amp = H * (0.12 + niveau * 0.5 + basse * 0.15);
+  for (let k = 0; k < 5; k++) trace(t, k, (NEONS[k] + decHue * 0.3) % 360, amp * (k === 2 ? 1.2 : 0.75), k * 1.7);
+  anneaux(t, decHue);
+  /* strobe on loud treble (hi-hats, noise) */
+  if (aigu > 0.35 && Math.random() < aigu * 0.5) { g.fillStyle = "rgba(255,255,255,.06)"; g.fillRect(0, 0, W, H); }
+  g.globalCompositeOperation = "source-over";
+  flash *= 0.88;
+}
+requestAnimationFrame(image);
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# backups made before each big change
+index.avant-*.html
+# personal notes about this particular setup (mixer, Rainmeter, paths)
+LISEZMOI.md
+# manufacturers' product photos used as drawing references: not ours to publish
+modeles/
