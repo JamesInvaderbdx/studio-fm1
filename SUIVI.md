@@ -11,6 +11,8 @@
 - Son : le FM-1 arrive dans la tablette comme une entrée USB, Android ne le renvoie pas aux haut-parleurs. Écoute sur la sortie casque du FM-1 (enceinte filaire, pas Bluetooth).
 - Samples : on teste d'abord Koala Sampler à côté de la page ; un sampler dans la page viendra seulement si besoin.
 - Prise casque du FM-1 : rien n'en sort, l'enceinte continue de jouer (cause inconnue, laissé de côté). Pistes : casque avec micro (fiche à 3 bagues, cf. SLOOP issue #68) ; HOME › AUDIO › USB AUDIO = FULL coupe l'enceinte, MASTER la laisse jouer. Le réglage SPEAKER LOWCUT ne fait que couper les basses.
+- Sampleur ajouté dans la page (bouton « Sampleur ») : 8 pads, ● enregistre / arrête, pad = jouer, ✕ = effacer, entrée Felucca choisie seule, samples gardés (IndexedDB). Testé avec une fausse entrée audio, pas encore sur la tablette.
 
 ## Prochaine étape
+- Essayer le sampleur sur la tablette (entrée Felucca, où sort le son, retard). Ensuite : le caler sur la grille du Mode Aaron ?
 - Plus rien de bloquant. Idées : Suppr sans clavier, mise en page tablette, veille de l'écran (Wake Lock).

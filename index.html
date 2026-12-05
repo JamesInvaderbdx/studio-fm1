@@ -96,6 +96,27 @@
   #ecranPot .barre { flex:1; height:14px; border:1px solid #2c6b48; border-radius:4px; overflow:hidden; background:#06110b; }
   #ecranPot .barre i { display:block; height:100%; background:linear-gradient(90deg, #2fae6a, #7dffb0); }
   #ecranPot .val { font:700 30px ui-monospace, Consolas, monospace; min-width:64px; text-align:right; color:#b9ffd4; }
+  /* Sampleur: 8 pads that record the FM-1's sound and play it back on the page's audio output */
+  #sampleur { display:none; flex:none; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:8px 14px; background:#0c1420; border-bottom:1px solid #1f3a5c; }
+  body.sampleur #sampleur { display:flex; }
+  #sampleur .titre { font-weight:700; color:#6fb3ff; letter-spacing:.02em; }
+  #sampleur select { background:#0f1318; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px; max-width:220px; }
+  #sampleur input[type=range] { width:90px; accent-color:#6fb3ff; }
+  #sNiv { width:80px; height:10px; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#06090d; }
+  #sNiv i { display:block; height:100%; width:0; background:linear-gradient(90deg, #2fae6a, #e8c547 70%, #e05252); }
+  #sPads { display:grid; grid-template-columns:repeat(8, minmax(64px, 1fr)); gap:8px; width:100%; }
+  #sPads .slot { display:flex; flex-direction:column; gap:4px; }
+  #sPads .spad { height:58px; border-radius:8px; border:1px solid #1f3a5c; background:#0f1a28; color:var(--dim); font:700 16px system-ui; cursor:pointer; touch-action:manipulation; }
+  #sPads .spad small { display:block; font:400 11px system-ui; }
+  #sPads .spad.plein { background:#173252; color:#cfe6ff; border-color:#2f6fb3; }
+  #sPads .spad.joue { background:#6fb3ff; color:#111; }
+  #sPads .actions { display:flex; gap:4px; }
+  #sPads .actions button { flex:1; background:#1e242c; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 0; font:inherit; font-size:12px; cursor:pointer; touch-action:manipulation; }
+  #sPads .actions button.enr { color:#e05252; }
+  #sPads .actions button.enr.on { background:#e05252; color:#fff; border-color:#e05252; animation:clignote2 .8s steps(2) infinite; }
+  @keyframes clignote2 { 50% { opacity:.6; } }
+  button#sampBtn.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
+  body.apprend #sampleur button { outline:1px dashed #2f7de1; outline-offset:1px; }
   kbd { background:#0f1318; border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
 </style>
 </head>
@@ -110,6 +131,7 @@
   <span class="grp"><span class="l">Vélocité</span><span class="seg" id="velMode"><button data-v="0">Jeu</button><button data-v="100">Fixe 100</button></span></span>
   <button class="plain warn" id="panic" title="Échap">Tout couper</button>
   <button class="plain" id="aaronBtn" title="touche A">Mode Aaron</button>
+  <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
   <span class="l" style="color:var(--dim);font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> piste · <kbd>←</kbd><kbd>→</kbd> octave</span>
   <span id="last"></span>
@@ -134,6 +156,15 @@
   <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK)">Tout effacer</button>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
+</section>
+
+<section id="sampleur">
+  <span class="titre">Sampleur</span>
+  <span class="grp"><span class="l">Entrée</span><select id="sSrc" title="le son du FM-1 arrive comme une entrée audio USB (Felucca)"></select></span>
+  <span id="sNiv" title="niveau de l'entrée"><i></i></span>
+  <span class="grp"><span class="l">Volume</span><input type="range" id="sVol" min="0" max="1" step="0.01"></span>
+  <span class="note">● = enregistrer (un 2e appui arrête) · pad = jouer · ✕ = effacer · « Apprendre MIDI » pour jouer les pads au SMC-PAD ou au MPK</span>
+  <div id="sPads"></div>
 </section>
 
 <section id="appareils">
@@ -973,7 +1004,7 @@ const nomBouton = (b) => b ? (b.textContent.trim() || b.title) : "?";
 function nomControle(k) { const [port, t, ch, n] = k.split("|"); return `${port.replace(/\s*\d+$/, "")} ${t === "n" ? "note " + n : "CC" + n}${+ch === 9 ? "" : " (canal " + (+ch + 1) + ")"}`; }
 function marquerLies() {
   const lies = new Set(Object.values(ML.liens));
-  document.querySelectorAll("header button, #aaron button").forEach((b) => {
+  document.querySelectorAll("header button, #aaron button, #sampleur button").forEach((b) => {
     b.classList.toggle("lie", lies.has(cleBouton(b)));
     b.classList.toggle("cible", ML.on && ML.cible === cleBouton(b));
   });
@@ -990,7 +1021,7 @@ function oublier(cle) {
 /* in learn mode, a click on a button of the page picks it instead of pressing it */
 document.addEventListener("click", (e) => {
   if (!ML.on) return;
-  const b = e.target.closest("header button, #aaron button");
+  const b = e.target.closest("header button, #aaron button, #sampleur button");
   if (!b || b.id === "mlBtn") return;
   e.preventDefault(); e.stopPropagation();
   ML.cible = cleBouton(b); marquerLies();
@@ -1016,6 +1047,164 @@ function midiAppris(port, d) {
   return true;
 }
 $("mlBtn").onclick = () => setApprendre(!ML.on);
+
+/* ================= Sampleur: the FM-1's sound reaches the tablet / computer as a USB audio input (Felucca). « ● » records it
+   into one of 8 pads (silence trimmed at both ends), the pad plays it back on the page's audio output. A pad replayed cuts
+   its previous play (one voice per pad). Pads can be pressed by a controller through « Apprendre MIDI ».
+   Samples are kept in the browser (IndexedDB), the input and volume in localStorage (fm1sampleur). ================= */
+const NB_S = 8, MAX_S = 20;                                                    /* pads, longest recording in seconds */
+const sSaved = JSON.parse(localStorage.getItem("fm1sampleur") || "{}");
+const SM = { on: false, ctx: null, stream: null, src: null, proc: null, sortie: null, rec: -1, morceaux: null, recLen: 0,
+             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", charge: false };
+const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ vol: SM.vol, dev: SM.dev }));
+const idb = new Promise((ok, ko) => {
+  const r = indexedDB.open("fm1sampleur", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("pads");
+  r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+});
+async function idbEcrire(k, v) {
+  const db = await idb;
+  return new Promise((ok, ko) => {
+    const t = db.transaction("pads", "readwrite"), st = t.objectStore("pads");
+    if (v === undefined) st.delete(k); else st.put(v, k);
+    t.oncomplete = ok; t.onerror = () => ko(t.error);
+  });
+}
+async function idbTout() {
+  const db = await idb;
+  return new Promise((ok, ko) => {
+    const out = {}, r = db.transaction("pads").objectStore("pads").openCursor();
+    r.onsuccess = () => { const c = r.result; if (c) { out[c.key] = c.value; c.continue(); } else ok(out); };
+    r.onerror = () => ko(r.error);
+  });
+}
+function versBuffer(v) {                                                       /* {sr, ch: [Float32Array, ...]} -> AudioBuffer */
+  const b = SM.ctx.createBuffer(v.ch.length, v.ch[0].length, v.sr);
+  v.ch.forEach((d, i) => b.copyToChannel(d, i)); return b;
+}
+function renderS() {
+  const box = $("sPads");
+  if (!box.children.length) for (let k = 0; k < NB_S; k++) {
+    const d = document.createElement("div"); d.className = "slot";
+    d.innerHTML = `<button class="spad" data-v="${k + 1}"></button><span class="actions"><button class="enr" data-v="r${k + 1}" title="enregistrer sur le pad ${k + 1} (un 2e appui arrête)">●</button><button data-v="x${k + 1}" title="effacer le pad ${k + 1}">✕</button></span>`;
+    box.append(d);
+  }
+  box.querySelectorAll(".spad").forEach((b, k) => {
+    const buf = SM.bufs[k];
+    b.classList.toggle("plein", !!buf);
+    b.innerHTML = `${k + 1}<small>${buf ? buf.duration.toFixed(1) + " s" : "vide"}</small>`;
+  });
+  box.querySelectorAll(".enr").forEach((b, k) => b.classList.toggle("on", SM.rec === k));
+  $("sVol").value = SM.vol;
+  $("sampBtn").classList.toggle("on", SM.on); document.body.classList.toggle("sampleur", SM.on);
+  marquerLies();
+}
+async function sListe() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+  const sel = $("sSrc"); sel.replaceChildren();
+  for (const d of devs) sel.append(new Option(d.label || "entrée " + (sel.options.length + 1), d.deviceId));
+  const pick = devs.find((d) => d.deviceId === SM.dev) || devs.find((d) => /felucca|fm-1|sloop/i.test(d.label)) || devs.find((d) => /usb/i.test(d.label)) || devs[0];
+  if (pick) sel.value = pick.deviceId;
+  return pick ? pick.deviceId : "";
+}
+async function sEntree(dev) {                                                  /* open the input; it is only listened to, never sent to the speakers */
+  if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());
+  if (SM.src) SM.src.disconnect();
+  SM.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+  SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc);
+  const t = SM.stream.getAudioTracks()[0], id = t && t.getSettings().deviceId;
+  if (id) { SM.dev = id; sStore(); }
+}
+async function sDemarrer() {
+  if (!SM.ctx) {
+    SM.ctx = new AudioContext({ latencyHint: "interactive" });
+    SM.sortie = SM.ctx.createGain(); SM.sortie.gain.value = SM.vol; SM.sortie.connect(SM.ctx.destination);
+    SM.proc = SM.ctx.createScriptProcessor(4096, 2, 2);
+    const muet = SM.ctx.createGain(); muet.gain.value = 0; SM.proc.connect(muet); muet.connect(SM.ctx.destination);   /* runs, but silent */
+    SM.proc.onaudioprocess = (e) => {
+      const ins = [e.inputBuffer.getChannelData(0), e.inputBuffer.getChannelData(1)];
+      let m = 0; for (const d of ins) for (let i = 0; i < d.length; i += 4) m = Math.max(m, Math.abs(d[i]));
+      SM.niveau = Math.max(m, SM.niveau * 0.85);
+      if (SM.rec < 0) return;
+      SM.morceaux.push(ins.map((d) => d.slice())); SM.recLen += ins[0].length;
+      if (SM.recLen > MAX_S * SM.ctx.sampleRate) sFinEnr();
+    };
+  }
+  if (SM.ctx.state === "suspended") await SM.ctx.resume();
+  if (!SM.charge) {
+    SM.charge = true;
+    try { const tout = await idbTout(); for (const k of Object.keys(tout)) if (+k < NB_S) SM.bufs[+k] = versBuffer(tout[k]); }
+    catch (e) { log("Sampleur : les samples gardés n'ont pas pu être relus (" + e.message + ")"); }
+  }
+  renderS();
+  await sEntree(SM.dev);
+  const d = await sListe();
+  if (d && d !== SM.dev) await sEntree(d);
+  renderS();
+  const nom = $("sSrc").selectedOptions[0]?.text || "?";
+  log(/felucca|fm-1|sloop/i.test(nom) ? `Sampleur : entrée ${nom} · ● pour enregistrer` : `Sampleur : entrée « ${nom} », choisis Felucca (le FM-1) si elle est dans la liste`);
+}
+function setSampleur(on) {
+  SM.on = on;
+  if (on) sDemarrer().catch((e) => { renderS(); log("Sampleur : pas d'accès au son du FM-1 (" + e.message + "), les pads déjà enregistrés jouent quand même"); });
+  else { if (SM.rec >= 0) sFinEnr(); if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop()); SM.stream = null; }
+  renderS();
+}
+function sEnregistrer(k) {
+  if (SM.rec === k) { sFinEnr(); return; }
+  if (SM.rec >= 0) sFinEnr();
+  if (!SM.stream) { log("Sampleur : pas d'entrée ouverte"); return; }
+  SM.rec = k; SM.morceaux = []; SM.recLen = 0; renderS();
+  log(`Enregistrement sur le pad ${k + 1} : joue sur le FM-1, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
+}
+function sFinEnr() {
+  const k = SM.rec; if (k < 0) return;
+  SM.rec = -1;
+  const n = SM.recLen, ch = [new Float32Array(n), new Float32Array(n)];
+  let o = 0; for (const [g, d] of SM.morceaux) { ch[0].set(g, o); ch[1].set(d, o); o += g.length; }
+  SM.morceaux = null;
+  /* trim the silence before and after (threshold ~ -46 dB), keep 5 ms before the attack and 50 ms after the tail */
+  const seuil = 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
+  let a = 0; while (a < n && !fort(a)) a++;
+  let b = n - 1; while (b > a && !fort(b)) b--;
+  if (a >= n) { renderS(); log(`Pad ${k + 1} : rien entendu (le FM-1 est-il bien l'entrée choisie ?)`); return; }
+  const sr = SM.ctx.sampleRate; a = Math.max(0, a - Math.round(sr * 0.005)); b = Math.min(n, b + Math.round(sr * 0.05));
+  const v = { sr, ch: ch.map((d) => d.slice(a, b)) };
+  SM.bufs[k] = versBuffer(v); renderS();
+  idbEcrire(k, v).catch((e) => log("Sampleur : pas gardé dans le navigateur (" + e.message + ")"));
+  log(`Pad ${k + 1} : ${SM.bufs[k].duration.toFixed(1)} s enregistrées`);
+}
+function sJouer(k) {
+  const buf = SM.bufs[k], b = $("sPads").querySelectorAll(".spad")[k];
+  if (!buf || !SM.ctx) { log(`Pad ${k + 1} vide : ● pour y enregistrer`); return; }
+  if (SM.ctx.state === "suspended") SM.ctx.resume();
+  if (SM.voix[k]) { try { SM.voix[k].stop(); } catch {} }                    /* one voice per pad */
+  const s = SM.ctx.createBufferSource(); s.buffer = buf; s.connect(SM.sortie); s.start();
+  SM.voix[k] = s; s.onended = () => { if (SM.voix[k] === s) SM.voix[k] = null; };
+  if (b) { b.classList.add("joue"); setTimeout(() => b.classList.remove("joue"), 120); }
+}
+function sEffacer(k) {
+  if (!SM.bufs[k] || !confirm(`Effacer le pad ${k + 1} ?`)) return;
+  SM.bufs[k] = null; renderS(); idbEcrire(k, undefined).catch(() => {}); log(`Pad ${k + 1} effacé`);
+}
+/* a finger or the mouse plays on pointerdown (no wait); a click made by a learned MIDI control (detail 0) plays too */
+$("sPads").addEventListener("pointerdown", (e) => {
+  const b = e.target.closest(".spad"); if (!b || ML.on) return;
+  e.preventDefault(); sJouer(+b.dataset.v - 1);
+});
+$("sPads").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const v = b.dataset.v;
+  if (v[0] === "r") sEnregistrer(+v.slice(1) - 1);
+  else if (v[0] === "x") sEffacer(+v.slice(1) - 1);
+  else if (e.detail === 0) sJouer(+v - 1);
+});
+$("sSrc").onchange = () => sEntree($("sSrc").value).then(() => log("Sampleur : entrée " + $("sSrc").selectedOptions[0].text)).catch((e) => log("Sampleur : " + e.message));
+$("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
+$("sampBtn").onclick = () => setSampleur(!SM.on);
+(function niveau() { $("sNiv").firstChild.style.width = Math.min(100, SM.niveau * 100).toFixed(0) + "%"; requestAnimationFrame(niveau); })();
+renderS();
 
 render(); renderA(); marquerLies();
 if (!navigator.requestMIDIAccess) log("Ce navigateur n'a pas le MIDI : ouvre la page dans Chrome ou Edge.");
