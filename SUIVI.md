@@ -6,6 +6,7 @@
 - Bluetooth testé sur la tablette : marche, et se rebranche tout seul. Piège : Chrome doit avoir l'autorisation Android « Appareils à proximité », sinon le pad n'apparaît pas dans la liste.
 - Grille du Mode Aaron au doigt : glisser sur une ligne = choisir des pas ; appui long (0,5 s) sur le nom d'une ligne = toute la ligne ; appui long sur un pas = où coller (le clic droit du doigt). Testé avec un doigt simulé, pas encore sur la tablette.
 - Bouton « ↶ Annuler » (et Ctrl+Z) dans le Mode Aaron : défait la dernière modification de la grille (clic sur un pas, collage, effacement, section rappelée…), jusqu'à 50 retours. Une prise enregistrée en direct (notes à moins de 2 s d'écart) s'annule d'un coup. L'historique repart à zéro quand on recharge la page.
+- Bouton « Effacer la sélection » (et Suppr quand des pas sont choisis) : vide seulement les pas choisis, pas toute la grille.
 
 ## 2026-12-05 — Passage sur Android (Galaxy Tab S10 Ultra, Chrome)
 - La page marche sur la tablette : MPK, SMC-PAD et FM-1 détectés une fois le matériel en ordre.

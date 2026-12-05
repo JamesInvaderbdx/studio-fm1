@@ -157,9 +157,10 @@
   <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
   <span id="aClock"></span>
   <button class="plain" id="aAnnuler" title="défait la dernière modification de la grille (Ctrl+Z)">↶ Annuler</button>
+  <button class="plain" id="aEffSel" title="vide seulement les pas choisis (Suppr fait pareil quand des pas sont choisis)">Effacer la sélection</button>
   <button class="plain" id="aCopier" title="glisse sur une ligne de la grille (souris ou doigt) pour choisir des pas, ou appui long sur son nom pour toute la ligne, puis Copier (Ctrl+C)">Copier</button>
   <button class="plain" id="aColler" title="clic droit ou appui long sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
-  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK)">Tout effacer</button>
+  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK, ou les pas choisis)">Tout effacer</button>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
 </section>
@@ -672,7 +673,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") setOct(S.oct + 1);
   else if (e.key === "Escape") panic();
   else if (e.key === "a" || e.key === "A") setAaron(!A.on);
-  else if (e.key === "Delete" && A.on) aaronClear();
+  else if (e.key === "Delete" && A.on) { if (A.sel) effacerSelection(); else aaronClear(); }
   else if (e.key === " " && A.on) { e.preventDefault(); lecture(!A.play); }
 });
 addEventListener("beforeunload", panic);
@@ -973,6 +974,14 @@ function annuler() {
   log(`Annulé${U.pile.length ? ` · encore ${U.pile.length} retour${U.pile.length > 1 ? "s" : ""} possible${U.pile.length > 1 ? "s" : ""}` : ""}`);
 }
 $("aAnnuler").onclick = annuler;
+function effacerSelection() {
+  if (!A.sel) { log("Effacer la sélection : choisis d'abord des pas (glisser, ou appui long sur le nom d'une ligne)"); return; }
+  const { l, a, b } = A.sel;
+  for (let i = a; i <= b; i++) ecrirePas(l, i, l[0] === "p" ? [] : false);
+  aaronSilence(); renderGrille(); save();
+  log(`Effacé : ${nomLigne(l)}, pas ${a + 1} à ${b + 1} · ↶ Annuler pour revenir`);
+}
+$("aEffSel").onclick = effacerSelection;
 U.etat = etatGrille(); majAnnuler();
 $("aCopier").onclick = copier;
 $("aColler").onclick = coller;
