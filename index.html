@@ -156,9 +156,11 @@
   <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures, la grille défile pour suivre la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
   <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
   <span id="aClock"></span>
+  <button class="plain" id="aAnnuler" title="défait la dernière modification de la grille (Ctrl+Z)">↶ Annuler</button>
+  <button class="plain" id="aEffSel" title="vide seulement les pas choisis (Suppr fait pareil quand des pas sont choisis)">Effacer la sélection</button>
   <button class="plain" id="aCopier" title="glisse sur une ligne de la grille (souris ou doigt) pour choisir des pas, ou appui long sur son nom pour toute la ligne, puis Copier (Ctrl+C)">Copier</button>
   <button class="plain" id="aColler" title="clic droit ou appui long sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
-  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK)">Tout effacer</button>
+  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK, ou les pas choisis)">Tout effacer</button>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
 </section>
@@ -207,8 +209,8 @@ var ML = { on: false, cible: null, liens: saved.midiLiens || {} };            /*
 let access = null, input = null, output = null;
 const watched = new Map();                      /* port id -> port, for the lights only */
 const held = new Map();
-const save = () => localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode, smcNom: S.smcNom, bleVoulu: S.bleVoulu,
-  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens }));   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
+const save = () => { localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode, smcNom: S.smcNom, bleVoulu: S.bleVoulu,
+  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens })); annulerSuivre(); };   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
 const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const nn = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
 const log = (t) => { $("last").textContent = t; };
@@ -671,7 +673,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") setOct(S.oct + 1);
   else if (e.key === "Escape") panic();
   else if (e.key === "a" || e.key === "A") setAaron(!A.on);
-  else if (e.key === "Delete" && A.on) aaronClear();
+  else if (e.key === "Delete" && A.on) { if (A.sel) effacerSelection(); else aaronClear(); }
   else if (e.key === " " && A.on) { e.preventDefault(); lecture(!A.play); }
 });
 addEventListener("beforeunload", panic);
@@ -947,12 +949,47 @@ addEventListener("pointercancel", finGlisse);
 /* Android turns a long press into a right-click: on a name it is the whole-line selection, not a menu */
 $("aGrille").addEventListener("contextmenu", (e) => { if (e.target.closest(".lane")) e.preventDefault(); });
 $("aGrille").addEventListener("click", (e) => { if (A.sansClic) { A.sansClic = false; e.stopPropagation(); } }, true);   /* a drag is not a click on a step */
+/* ---- Annuler: every change of the grid goes through save(); before it is kept, the previous grid goes on a stack.
+   Notes recorded live, close together (< 2 s), make one single undo step: one take = one Annuler. ---- */
+var U = { pile: [], etat: null, quand: 0 };
+function etatGrille() { return JSON.stringify({ len: A.len, P, lanes: D.lanes, grid: D.grid }); }
+function annulerSuivre() {
+  if (!U) return;                                                              /* a save() made while the page is still starting */
+  const now = etatGrille(); if (U.etat === null) { U.etat = now; return; }
+  if (now === U.etat) return;
+  const t = performance.now(), prise = A.rec && A.play && t - U.quand < 2000;
+  if (!prise) { U.pile.push(U.etat); if (U.pile.length > 50) U.pile.shift(); }
+  U.quand = t; U.etat = now; majAnnuler();
+}
+function majAnnuler() { const b = $("aAnnuler"); if (b) b.disabled = !U.pile.length; }
+function annuler() {
+  if (!U.pile.length) { log("Annuler : rien à défaire"); return; }
+  const s = JSON.parse(U.pile.pop());
+  aaronSilence();
+  for (const ch of [0, 1, 2]) P[ch] = s.P[ch];
+  D.lanes = s.lanes; D.grid = s.grid; A.len = s.len; A.curseur %= A.len;
+  if (A.sel && A.sel.b >= A.len) A.sel = null;
+  U.etat = etatGrille(); U.quand = 0;
+  renderA(); save(); majAnnuler();
+  log(`Annulé${U.pile.length ? ` · encore ${U.pile.length} retour${U.pile.length > 1 ? "s" : ""} possible${U.pile.length > 1 ? "s" : ""}` : ""}`);
+}
+$("aAnnuler").onclick = annuler;
+function effacerSelection() {
+  if (!A.sel) { log("Effacer la sélection : choisis d'abord des pas (glisser, ou appui long sur le nom d'une ligne)"); return; }
+  const { l, a, b } = A.sel;
+  for (let i = a; i <= b; i++) ecrirePas(l, i, l[0] === "p" ? [] : false);
+  aaronSilence(); renderGrille(); save();
+  log(`Effacé : ${nomLigne(l)}, pas ${a + 1} à ${b + 1} · ↶ Annuler pour revenir`);
+}
+$("aEffSel").onclick = effacerSelection;
+U.etat = etatGrille(); majAnnuler();
 $("aCopier").onclick = copier;
 $("aColler").onclick = coller;
 addEventListener("keydown", (e) => {
   if (!A.on || !(e.ctrlKey || e.metaKey) || e.target.tagName === "INPUT") return;
   if (e.key === "c" || e.key === "C") { e.preventDefault(); copier(); }
   else if (e.key === "v" || e.key === "V") { e.preventDefault(); coller(); }
+  else if (e.key === "z" || e.key === "Z") { e.preventDefault(); annuler(); }
 });
 /* the step followed: the blue cursor in pas à pas, else the step being played */
 function pasSuivi() { return A.mode === "pas" ? A.curseur : Math.max(0, A.cur); }
