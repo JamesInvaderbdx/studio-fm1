@@ -135,6 +135,7 @@
   <button class="plain warn" id="panic" title="Échap">Tout couper</button>
   <button class="plain" id="aaronBtn" title="touche A">Mode Aaron</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
+  <span class="grp"><span class="dot" id="dBle"></span><button class="plain" id="bleBtn" title="relie le SMC-PAD en Bluetooth ; s'il se déconnecte, la page le rebranche toute seule">SMC-PAD Bluetooth</button></span>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
   <span class="l" style="color:var(--dim);font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> piste · <kbd>←</kbd><kbd>→</kbd> octave</span>
   <span id="last"></span>
@@ -200,12 +201,12 @@ const FM1 = /fm-1|felucca|sloop/i, MPK = /mpk/i, SMCPAD = /^smc-pad/i;
 const PAD_CH = 9;
 const saved = JSON.parse(localStorage.getItem("fm1clavier") || "{}");
 const S = { ch: saved.ch ?? 0, oct: saved.oct ?? 0, vel: saved.vel ?? 0, inName: saved.inName, outName: saved.outName,
-            smcPad: 1, smcKnob: 1, mpkPad: 1, fmMode: saved.fmMode ?? "notes" };
+            smcPad: 1, smcKnob: 1, mpkPad: 1, fmMode: saved.fmMode ?? "notes", smcNom: saved.smcNom, bleVoulu: !!saved.bleVoulu };
 var ML = { on: false, cible: null, liens: saved.midiLiens || {} };            /* Apprendre MIDI: "port|n/c|canal|numéro" -> button key */
 let access = null, input = null, output = null;
 const watched = new Map();                      /* port id -> port, for the lights only */
 const held = new Map();
-const save = () => localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode,
+const save = () => localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode, smcNom: S.smcNom, bleVoulu: S.bleVoulu,
   aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens }));   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
 const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const nn = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
@@ -627,6 +628,7 @@ function refreshPorts() {
   fill($("out"), outs, S.outName, FM1, /(?!)/);
   bind();
   /* lights only: SMC-PAD (main port, not its MIDIIN2/3 twins) and the FM-1's own output */
+  const smc = ins.find((p) => SMCPAD.test(p.name)); if (smc && S.smcNom !== smc.name) { S.smcNom = smc.name; save(); }
   for (const p of ins) if (!watched.has(p.id) && (SMCPAD.test(p.name) || FM1.test(p.name))) { p.addEventListener("midimessage", watchMsg); watched.set(p.id, p); }
 }
 function bind(choix) {                                                          /* choix: picked by hand, remember it */
@@ -1210,6 +1212,68 @@ $("sampBtn").onclick = () => setSampleur(!SM.on);
 renderS();
 
 render(); renderA(); marquerLies();
+/* ================= SMC-PAD over Bluetooth (BLE-MIDI through Web Bluetooth) =================
+   Android drops a Bluetooth MIDI device and never brings it back. The page holds it here instead:
+   one tap on "SMC-PAD Bluetooth" to pick it, then it reconnects by itself whenever it drops.
+   Its messages go through the same path as the USB SMC-PAD (lights, sections, knobs, learned links).
+   If the SMC-PAD is also seen as a MIDI port (USB), the Bluetooth copy is ignored, so nothing plays twice. */
+const BLE_SVC = "03b80e5a-ede8-4b33-a751-6ce34ec4c700", BLE_CHR = "7772e5db-3868-4112-a1a9-f2669d106bf3";
+const BLE = { dev: null, essai: 0, minuteur: null };
+function smcUsb() { return access && [...access.inputs.values()].find((p) => p.state === "connected" && SMCPAD.test(p.name)); }
+function bleEtat(ok, texte) { $("dBle").classList.toggle("ok", ok); if (texte) log(texte); }
+function bleMessage(d) {
+  if (smcUsb()) return;                                                          /* the MIDI port already brings it */
+  watchMsg({ currentTarget: { name: S.smcNom || "SMC-PAD" }, data: Uint8Array.from(d), timeStamp: performance.now() });
+}
+function bleLire(e) {                                                            /* BLE-MIDI packet: header, then [timestamp] status data… */
+  const v = new Uint8Array(e.target.value.buffer); let i = 1, st = 0;
+  while (i < v.length) {
+    if (v[i] & 0x80) { i++; if (i < v.length && (v[i] & 0x80)) { st = v[i]; i++; } }   /* timestamp, then a new status or running status */
+    if (st >= 0xF8) { bleMessage([st]); st = 0; continue; }
+    if (!st || st >= 0xF0) { while (i < v.length && !(v[i] & 0x80)) i++; continue; }    /* SysEx and others: skipped */
+    const n = (st & 0xE0) === 0xC0 ? 1 : 2;
+    if (i + n > v.length) break;
+    bleMessage([st, ...v.slice(i, i + n)]); i += n;
+  }
+}
+async function bleBrancher() {
+  const dev = BLE.dev; if (!dev || dev.gatt.connected) return;
+  clearTimeout(BLE.minuteur);
+  try {
+    const srv = await dev.gatt.connect();
+    const chr = await (await srv.getPrimaryService(BLE_SVC)).getCharacteristic(BLE_CHR);
+    chr.addEventListener("characteristicvaluechanged", bleLire);
+    await chr.startNotifications();
+    BLE.essai = 0; bleEtat(true, `${dev.name || "SMC-PAD"} relié en Bluetooth`);
+  } catch (err) {
+    bleEtat(false);
+    const att = Math.min(10, 1 + BLE.essai++) * 1000;                          /* 1 s, 2 s … then every 10 s, without end */
+    log(`SMC-PAD Bluetooth : nouvel essai dans ${att / 1000} s`);
+    BLE.minuteur = setTimeout(bleBrancher, att);
+  }
+}
+function bleAdopter(dev) {
+  if (BLE.dev === dev) return;
+  BLE.dev = dev;
+  dev.addEventListener("gattserverdisconnected", () => { bleEtat(false, "SMC-PAD Bluetooth perdu, je le rebranche…"); BLE.essai = 0; BLE.minuteur = setTimeout(bleBrancher, 500); });
+  bleBrancher();
+}
+$("bleBtn").onclick = async () => {
+  if (!navigator.bluetooth) return log("Bluetooth indisponible ici : il faut Chrome, et la page en https (la version en ligne)");
+  if (BLE.dev && !BLE.dev.gatt.connected) { BLE.essai = 0; return bleBrancher(); }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BLE_SVC] }] });
+    S.bleVoulu = true; save();
+    if (BLE.dev && BLE.dev !== dev && BLE.dev.gatt.connected) BLE.dev.gatt.disconnect();
+    BLE.dev = null; bleAdopter(dev);
+  } catch (err) { if (err.name !== "NotFoundError") log("Bluetooth : " + err.message); }
+};
+/* coming back to the page (screen woke up, app reopened): reconnect at once */
+document.addEventListener("visibilitychange", () => { if (!document.hidden && BLE.dev && !BLE.dev.gatt.connected) { BLE.essai = 0; bleBrancher(); } });
+/* page reopened: Chrome may give back the device already allowed, with no tap needed */
+if (S.bleVoulu && navigator.bluetooth && navigator.bluetooth.getDevices)
+  navigator.bluetooth.getDevices().then((ds) => { const d = ds[0]; if (d) bleAdopter(d); }, () => {});
+
 if (!navigator.requestMIDIAccess) log("Ce navigateur n'a pas le MIDI : ouvre la page dans Chrome ou Edge.");
 /* SysEx is needed to talk to SLOOP (sections); if Chrome's SysEx permission is refused, the page still works without it */
 else navigator.requestMIDIAccess({ sysex: true }).then((a) => ({ a, sx: true }), () => navigator.requestMIDIAccess({ sysex: false }).then((a) => ({ a, sx: false }))).then(({ a, sx }) => {
