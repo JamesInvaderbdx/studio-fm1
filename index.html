@@ -580,8 +580,10 @@ function fill(sel, ports, want, rx, avoid) {
   const cur = sel.value; sel.replaceChildren();
   sel.append(new Option("— aucun —", ""));
   for (const p of ports) sel.append(new Option(p.name, p.id));
-  const pick = ports.find((p) => p.id === cur) || ports.find((p) => want && p.name === want)
-    || ports.find((p) => rx.test(p.name)) || ports.find((p) => !avoid.test(p.name));
+  /* the expected device (FM-1, MPK) first, so that one which drops and comes back (USB hub) gets its place back;
+     then the device chosen by hand, then the one in place, then any */
+  const pick = ports.find((p) => want && p.name === want && rx.test(p.name)) || ports.find((p) => rx.test(p.name))
+    || ports.find((p) => want && p.name === want) || ports.find((p) => p.id === cur) || ports.find((p) => !avoid.test(p.name));
   sel.value = pick ? pick.id : "";
 }
 function refreshPorts() {
@@ -593,12 +595,12 @@ function refreshPorts() {
   /* lights only: SMC-PAD (main port, not its MIDIIN2/3 twins) and the FM-1's own output */
   for (const p of ins) if (!watched.has(p.id) && (SMCPAD.test(p.name) || FM1.test(p.name))) { p.addEventListener("midimessage", watchMsg); watched.set(p.id, p); }
 }
-function bind() {
+function bind(choix) {                                                          /* choix: picked by hand, remember it */
   const ni = access.inputs.get($("in").value) || null, no = access.outputs.get($("out").value) || null;
   if (ni !== input) { if (input) input.onmidimessage = null; panic(); input = ni; if (input) input.onmidimessage = onMsg; }
   output = no;
-  if (input) S.inName = input.name;
-  if (output) S.outName = output.name;
+  if (choix && input) S.inName = input.name;                                   /* a stand-in picked while a device is away is not remembered */
+  if (choix && output) S.outName = output.name;
   $("dIn").classList.toggle("ok", !!input); $("dOut").classList.toggle("ok", !!output);
   save();
 }
@@ -617,7 +619,7 @@ $("velMode").onclick = (e) => { const b = e.target.closest("button"); if (b) { S
 $("octDn").onclick = () => setOct(S.oct - 1);
 $("octUp").onclick = () => setOct(S.oct + 1);
 $("panic").onclick = panic;
-$("in").onchange = bind; $("out").onchange = bind;
+$("in").onchange = () => bind(true); $("out").onchange = () => bind(true);
 $("smcPads").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.smcPad = +b.dataset.b; drawAll(); } };
 $("smcKnobs").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.smcKnob = +b.dataset.b; drawAll(); } };
 $("mpkPads").onclick = (e) => { const b = e.target.closest("button"); if (b) { S.mpkPad = +b.dataset.b; drawAll(); } };
