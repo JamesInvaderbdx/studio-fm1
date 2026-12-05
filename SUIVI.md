@@ -8,6 +8,7 @@
 - Bouton « ↶ Annuler » (et Ctrl+Z) dans le Mode Aaron : défait la dernière modification de la grille (clic sur un pas, collage, effacement, section rappelée…), jusqu'à 50 retours. Une prise enregistrée en direct (notes à moins de 2 s d'écart) s'annule d'un coup. L'historique repart à zéro quand on recharge la page.
 - Bouton « Effacer la sélection » (et Suppr quand des pas sont choisis) : vide seulement les pas choisis, pas toute la grille.
 - Morceaux (Mode Aaron) : Enregistrer / Ouvrir / ✕ sous un nom (grille + tempo + sections A à D, dans le navigateur) ; ⤓ Fichier télécharge le morceau en .json, ⤒ Charger le rouvre (autre appareil, sauvegarde). Les samples du Sampleur ne sont pas dans le morceau. Rappel : la grille en cours était déjà gardée au rechargement.
+- Boutons du Mode Aaron rangés en 3 groupes de couleur : Lecture (vert), Modifier (bleu), Morceau (violet).
 
 ## 2026-12-05 — Passage sur Android (Galaxy Tab S10 Ultra, Chrome)
 - La page marche sur la tablette : MPK, SMC-PAD et FM-1 détectés une fois le matériel en ordre.
