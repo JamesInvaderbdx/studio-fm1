@@ -59,7 +59,8 @@
   #aGrille .pas.cur { outline:2px solid #fff; outline-offset:-2px; }
   #aGrille .pas.saisie { box-shadow:inset 0 0 0 3px #2f7de1; }
   #aGrille .pas.choisi { background-image:repeating-linear-gradient(45deg, rgba(80,220,140,.45) 0 4px, transparent 4px 8px); border-color:#50dc8c; }   /* copy selection */
-  #aGrille { user-select:none; }                 /* pas à pas: where the next note goes */
+  #aGrille { user-select:none; -webkit-touch-callout:none; }
+  #aGrille .pas, #aGrille .lane { touch-action:none; }                 /* pas à pas: where the next note goes */
   #aaron button#aSaut.cache { visibility:hidden; }                              /* hidden but keeps its place: nothing moves */
   #aClock { font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
   button#aaronBtn.on { background:var(--acc); color:#111; border-color:var(--acc); font-weight:700; }
@@ -155,8 +156,8 @@
   <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures, la grille défile pour suivre la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
   <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
   <span id="aClock"></span>
-  <button class="plain" id="aCopier" title="glisse sur une ligne de la grille pour choisir des pas, puis Copier (Ctrl+C)">Copier</button>
-  <button class="plain" id="aColler" title="clic droit sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
+  <button class="plain" id="aCopier" title="glisse sur une ligne de la grille (souris ou doigt) pour choisir des pas, ou appui long sur son nom pour toute la ligne, puis Copier (Ctrl+C)">Copier</button>
+  <button class="plain" id="aColler" title="clic droit ou appui long sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
   <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK)">Tout effacer</button>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
@@ -829,10 +830,7 @@ function cellule(box, i, cls, txt, onclick, title) {
   const c = document.createElement("div");
   c.className = "pas" + (i % 4 === 0 ? " q" : "") + (cls ? " " + cls : "") + (i === A.cur ? " cur" : "") + (A.mode === "pas" && i === A.curseur ? " saisie" : "");
   c.dataset.i = i; if (txt) c.textContent = txt; if (title) c.title = title; c.onclick = onclick;
-  c.oncontextmenu = (e) => {
-    e.preventDefault(); A.curseur = i; A.cible = c.dataset.l; renderCur();
-    log(A.clip ? `Coller ici : ${nomLigne(A.cible)}, pas ${i + 1}` : `Pas à pas : prochaine note au pas ${i + 1}`);
-  };
+  c.oncontextmenu = (e) => { e.preventDefault(); pointCollage(c); };
   box.append(c); return c;
 }
 function etiquette(box, html, cls, onclick, title) {
@@ -850,7 +848,7 @@ function renderGrille() {
   for (const ch of [0, 1, 2]) {
     for (const m of bars) {
       if (m === bars[0]) etiquette(box, `${NOM_P[ch]}<small>${S.ch === ch ? "◀ MPK" : ""}${numMes(m)}</small>`, S.ch === ch ? "sel" : "",
-        () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste");
+        () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste · appui long : sélectionner toute la ligne"), box.lastChild.dataset.l = "p" + ch;
       else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite");
       for (let j = 0; j < 16; j++) {
         const i = m * 16 + j, tri = [...P[ch][i]].sort((x, y) => x[0] - y[0]);
@@ -871,7 +869,8 @@ function renderGrille() {
           (e) => {
             if (e.target.classList.contains("moins")) { D.lanes.splice(k, 1); D.grid.splice(k, 1); D.learn = -1; renderGrille(); save(); return; }
             D.learn = D.learn === k ? -1 : k; renderGrille();
-          }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne");
+          }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne · appui long : sélectionner toute la ligne");
+        box.lastChild.dataset.l = "b" + k;
       } else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite bat");      for (let j = 0; j < 16; j++) {
         const i = m * 16 + j;
         cellule(box, i, D.grid[k][i] ? "on bat" : "bat", "", () => { D.grid[k][i] = !D.grid[k][i]; renderGrille(); save(); }, `${l.nom}, pas ${i + 1}`);
@@ -904,20 +903,49 @@ function coller() {
   renderGrille(); renderCur(); save();
   log(`Collé : ${nomLigne(l)}, pas ${de + 1} à ${fin}${fin - de < n ? ` (coupé à la fin de la boucle, ${n - (fin - de)} pas en trop)` : ""} · prochain collage au pas ${A.curseur + 1}`);
 }
-$("aGrille").addEventListener("mousedown", (e) => {
-  const c = e.target.closest(".pas"); if (!c || e.button !== 0) return;
-  A.glisse = { l: c.dataset.l, i0: +c.dataset.i, bouge: false };
+/* mouse AND finger (pointer events): drag along a line = select steps; long press (0,5 s) on a line's name = the whole line;
+   long press on a step = where to paste (the finger's right-click) */
+const APPUI_LONG = 500;
+function pasSous(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest("#aGrille .pas"); }
+function pointCollage(c) {
+  const i = +c.dataset.i; A.curseur = i; A.cible = c.dataset.l; renderCur();
+  log(A.clip ? `Coller ici : ${nomLigne(A.cible)}, pas ${i + 1}` : `Pas à pas : prochaine note au pas ${i + 1}`);
+}
+function ligneEntiere(l) {
+  A.sel = { l, a: 0, b: A.len - 1 }; A.sansClic = true; renderCur();
+  if (navigator.vibrate) navigator.vibrate(20);
+  log(`Sélection : toute la ligne ${nomLigne(l)} (pas 1 à ${A.len}) · Copier (Ctrl+C)`);
+}
+$("aGrille").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const lane = e.target.closest(".lane[data-l]");
+  if (lane && !e.target.classList.contains("moins")) {
+    const x = e.clientX, y = e.clientY;
+    A.glisse = { lane: true, x, y, minuteur: setTimeout(() => { A.glisse = null; ligneEntiere(lane.dataset.l); }, APPUI_LONG) };
+    return;
+  }
+  const c = e.target.closest(".pas"); if (!c || !c.dataset.l) return;
+  A.glisse = { l: c.dataset.l, i0: +c.dataset.i, bouge: false,
+    minuteur: e.pointerType === "mouse" ? 0 : setTimeout(() => { if (A.glisse && !A.glisse.bouge) { A.glisse = null; A.sansClic = true; pointCollage(c); } }, APPUI_LONG) };
 });
-$("aGrille").addEventListener("mouseover", (e) => {
-  const g = A.glisse, c = e.target.closest(".pas"); if (!g || !c || c.dataset.l !== g.l) return;
+addEventListener("pointermove", (e) => {
+  const g = A.glisse; if (!g) return;
+  if (g.lane) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 10) { clearTimeout(g.minuteur); A.glisse = null; } return; }
+  const c = pasSous(e); if (!c || c.dataset.l !== g.l) return;
   const i = +c.dataset.i; if (i === g.i0 && !g.bouge) return;
+  clearTimeout(g.minuteur);
   g.bouge = true; A.sel = { l: g.l, a: Math.min(g.i0, i), b: Math.max(g.i0, i) }; renderCur();
 });
-addEventListener("mouseup", () => {
+function finGlisse() {
   const g = A.glisse; A.glisse = null; if (!g) return;
+  clearTimeout(g.minuteur); if (g.lane) return;
   if (g.bouge) { A.sansClic = true; log(`Sélection : ${nomLigne(A.sel.l)}, pas ${A.sel.a + 1} à ${A.sel.b + 1} · Copier (Ctrl+C)`); }
   else if (A.sel) { A.sel = null; renderCur(); }                               /* a plain click drops the selection */
-});
+}
+addEventListener("pointerup", finGlisse);
+addEventListener("pointercancel", finGlisse);
+/* Android turns a long press into a right-click: on a name it is the whole-line selection, not a menu */
+$("aGrille").addEventListener("contextmenu", (e) => { if (e.target.closest(".lane")) e.preventDefault(); });
 $("aGrille").addEventListener("click", (e) => { if (A.sansClic) { A.sansClic = false; e.stopPropagation(); } }, true);   /* a drag is not a click on a step */
 $("aCopier").onclick = copier;
 $("aColler").onclick = coller;
