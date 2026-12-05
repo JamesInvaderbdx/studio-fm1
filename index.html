@@ -34,6 +34,14 @@
 
   #aaron { display:none; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:8px 14px; background:#1a1508; border-bottom:1px solid #4a3a12; }
   body.aaron #aaron { display:flex; }
+  /* the Mode Aaron buttons in 3 coloured groups: playing (green), editing (blue), songs (purple) */
+  #aaron .bloc { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:5px 10px 5px 8px; border-radius:10px; border:1px solid; border-left-width:5px; }
+  #aaron .bloc .btitre { font:700 11px system-ui; text-transform:uppercase; letter-spacing:.06em; margin-right:2px; }
+  #aaron .bloc.lecture { background:#0f1f15; border-color:#2e7d4f; } #aaron .bloc.lecture .btitre { color:#5fd38d; }
+  #aaron .bloc.modifier { background:#0e1828; border-color:#2f6fb3; } #aaron .bloc.modifier .btitre { color:#6fb3ff; }
+  #aaron .bloc.morc { background:#1b1228; border-color:#7a4fc0; } #aaron .bloc.morc .btitre { color:#b892ff; }
+  #aaron .bloc.modifier button.plain { border-color:#2f5580; } #aaron .bloc.morc button.plain { border-color:#5a3e8c; }
+  #aaron #aClear { color:#ff9d97; }
   #aaron .titre { font-weight:700; color:var(--acc); letter-spacing:.02em; }
   #aaron .seg button { padding:5px 10px; font-size:13px; }
   #aaron input[type=range] { width:90px; accent-color:var(--acc); }
@@ -147,6 +155,7 @@
 
 <section id="aaron">
   <span class="titre">Mode Aaron</span>
+  <div class="bloc lecture"><span class="btitre">Lecture</span>
   <button class="plain transport" id="aPlay" title="lecture / pause (barre d'espace)">▶</button>
   <button class="plain transport" id="aStop" title="stop : arrête et revient au début">■</button>
   <button class="plain rec" id="aRec" title="ce que tu joues au MPK s'ajoute à la grille">● Enr.</button>
@@ -156,18 +165,23 @@
   <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures, la grille défile pour suivre la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
   <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
   <span id="aClock"></span>
+  </div>
+  <div class="bloc modifier"><span class="btitre">Modifier</span>
   <button class="plain" id="aAnnuler" title="défait la dernière modification de la grille (Ctrl+Z)">↶ Annuler</button>
   <button class="plain" id="aEffSel" title="vide seulement les pas choisis (Suppr fait pareil quand des pas sont choisis)">Effacer la sélection</button>
   <button class="plain" id="aCopier" title="glisse sur une ligne de la grille (souris ou doigt) pour choisir des pas, ou appui long sur son nom pour toute la ligne, puis Copier (Ctrl+C)">Copier</button>
   <button class="plain" id="aColler" title="clic droit ou appui long sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
   <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK, ou les pas choisis)">Tout effacer</button>
-  <span class="grp" id="morceaux"><span class="l">Morceau</span><select id="mSel" title="tes morceaux gardés dans ce navigateur" style="max-width:150px"></select>
+  </div>
+  <div class="bloc morc"><span class="btitre">Morceau</span>
+  <span class="grp" id="morceaux"><select id="mSel" title="tes morceaux gardés dans ce navigateur" style="max-width:150px"></select>
     <button class="plain" id="mOuvrir" title="remplace la grille, le tempo et les sections par ce morceau (↶ Annuler ramène la grille d'avant)">Ouvrir</button>
     <button class="plain" id="mEnr" title="garde la grille, le tempo et les sections A à D sous un nom">Enregistrer</button>
     <button class="plain" id="mSuppr" title="oublie ce morceau">✕</button>
     <button class="plain" id="mFichier" title="télécharge le morceau dans un fichier (pour le garder ailleurs ou le passer sur un autre appareil)">⤓ Fichier</button>
     <button class="plain" id="mCharger" title="ouvre un morceau depuis un fichier téléchargé avant">⤒ Charger</button>
     <input type="file" id="mFile" accept=".json,application/json" hidden></span>
+  </div>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
 </section>
