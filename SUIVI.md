@@ -3,7 +3,8 @@
 ## 2026-12-05 (après-midi) — Plein écran et SMC-PAD en Bluetooth
 - Manifest + icônes : « Ajouter à l'écran d'accueil » dans Chrome ouvre la page en plein écran (fusionné, PR 1).
 - Bouton « SMC-PAD Bluetooth » : relie le pad par Web Bluetooth (BLE-MIDI) et le rebranche tout seul s'il se déconnecte (1 s, 2 s… puis toutes les 10 s, et dès qu'on revient sur la page). Ignoré si le SMC-PAD est aussi vu en USB. Décodage testé, pas encore sur la tablette.
-- Prochaine étape : essayer sur la tablette (oublier d'abord le SMC-PAD dans le Bluetooth d'Android ou l'appli MIDI BLE, sinon il est déjà pris).
+- Bluetooth testé sur la tablette : marche, et se rebranche tout seul. Piège : Chrome doit avoir l'autorisation Android « Appareils à proximité », sinon le pad n'apparaît pas dans la liste.
+- Grille du Mode Aaron au doigt : glisser sur une ligne = choisir des pas ; appui long (0,5 s) sur le nom d'une ligne = toute la ligne ; appui long sur un pas = où coller (le clic droit du doigt). Testé avec un doigt simulé, pas encore sur la tablette.
 
 ## 2026-12-05 — Passage sur Android (Galaxy Tab S10 Ultra, Chrome)
 - La page marche sur la tablette : MPK, SMC-PAD et FM-1 détectés une fois le matériel en ordre.
