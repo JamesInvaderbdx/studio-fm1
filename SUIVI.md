@@ -8,5 +8,8 @@
 - Correctif page (mis en ligne sur main) : quand un appareil décroche puis revient, la page reprend le FM-1 et le MPK au lieu de rester sur le SMC-PAD (avant, le remplaçant était retenu pour de bon).
 - Le bouton ▶ de lecture n'existe qu'en Mode Aaron (normal).
 
+- Son : le FM-1 arrive dans la tablette comme une entrée USB, Android ne le renvoie pas aux haut-parleurs. Écoute sur la sortie casque du FM-1 (enceinte filaire, pas Bluetooth).
+- Samples : on teste d'abord Koala Sampler à côté de la page ; un sampler dans la page viendra seulement si besoin.
+
 ## Prochaine étape
 - Plus rien de bloquant. Idées : Suppr sans clavier, mise en page tablette, veille de l'écran (Wake Lock).
