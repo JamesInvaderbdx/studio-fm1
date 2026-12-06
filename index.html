@@ -147,6 +147,7 @@
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
   <span class="grp"><span class="dot" id="dBle"></span><button class="plain" id="bleBtn" title="relie le SMC-PAD en Bluetooth ; s'il se déconnecte, la page le rebranche toute seule">SMC-PAD Bluetooth</button></span>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
+  <button class="plain" id="recharger" title="recharger la page (en plein écran il n'y a ni F5 ni menu de Chrome)">⟳ Recharger</button>
   <span class="l" style="color:var(--dim);font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> piste · <kbd>←</kbd><kbd>→</kbd> octave</span>
   <span id="last"></span>
 </header>
@@ -1200,6 +1201,7 @@ function midiAppris(port, d) {
   return true;
 }
 $("mlBtn").onclick = () => setApprendre(!ML.on);
+$("recharger").onclick = () => { panic(); location.reload(); };               /* notes off first: nothing left hanging on the FM-1 */
 
 /* ================= Sampleur: the FM-1's sound reaches the tablet / computer as a USB audio input (Felucca). « ● » records it
    into one of 8 pads (silence trimmed at both ends), the pad plays it back on the page's audio output. A pad replayed cuts
