@@ -235,6 +235,24 @@
   .dot.ok { background:radial-gradient(circle at 35% 30%, #c8ffd9, #46c37b 45%, #134d2b); box-shadow:0 0 7px rgba(70,220,130,.9), inset 0 -1px 2px rgba(0,0,0,.5); }
   .dot.blink { background:radial-gradient(circle at 35% 30%, #fff1c2, #f5b82e 45%, #6a4a0a); box-shadow:0 0 8px rgba(255,190,60,.9); }
   .led { flex:none; display:inline-block; background:radial-gradient(circle at 35% 30%, #c8ffd9, #46c37b 45%, #134d2b); box-shadow:0 0 7px rgba(70,220,130,.9); animation:eclair 2.4s ease-in-out infinite alternate; }
+
+  /* the FM-1's screen, big (tap the small one in the FM-1 drawing) */
+  #grandEcran { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:60; width:min(640px, 92vw); padding:18px 22px; border-radius:18px; cursor:pointer;
+    font-family:ui-monospace, Consolas, monospace; color:#9dffc6; text-shadow:0 0 8px rgba(80,255,160,.5);
+    background:linear-gradient(180deg, #06140d, #0b2016); border:2px solid #1c4a33; box-shadow:0 0 40px rgba(70,230,150,.3), 0 20px 50px rgba(0,0,0,.7), inset 0 3px 12px rgba(0,0,0,.8); }
+  #grandEcran[hidden] { display:none; }
+  #grandEcran .g-haut { display:flex; justify-content:space-between; font:700 28px ui-monospace, Consolas, monospace; }
+  #grandEcran .g-haut .joue { color:#7dffb0; } #grandEcran .g-sect { color:#ffd77a; }
+  #grandEcran .g-piste { font-size:20px; margin-top:8px; } #grandEcran .g-piste span { color:#9dffc6; margin-left:10px; }
+  #grandEcran .g-lab { text-align:center; font:700 26px ui-monospace, Consolas, monospace; margin-top:16px; color:#4f8f6c; }
+  #grandEcran .g-val { text-align:center; font:700 52px ui-monospace, Consolas, monospace; color:#4f8f6c; min-height:60px; }
+  #grandEcran .vif { color:#eafff2; }
+  #grandEcran .g-pistes div { display:flex; align-items:center; gap:10px; margin-top:6px; font-size:16px; }
+  #grandEcran .g-pistes i { position:relative; flex:1; height:12px; background:#0d2a1b; border-radius:3px; overflow:hidden; }
+  #grandEcran .g-pistes u { position:absolute; top:0; bottom:0; }
+  #grandEcran .g-pistes s { display:block; width:0; height:12px; max-width:120px; flex:none; background:#46e0a0; border-radius:3px; }
+  #grandEcran .g-pistes div > s { flex-basis:auto; }
+  #grandEcran .g-pistes em { width:34px; text-align:right; color:#ff8f87; font-style:normal; font-weight:700; }
 </style>
 </head>
 <body>
@@ -537,8 +555,9 @@ function drawFm() {
   });
   txt(svg, 194, 515, "octave · batterie : ghost / hard", 9.5, "#aab2bd");
   /* screen */
-  el("rect", { x: 297, y: 287, width: 198, height: 196, rx: 16, fill: "#0b0c0e" }, svg);
-  txt(svg, 396, 380, "écran", 14, "#55606e"); txt(svg, 396, 400, "KNOB 1-4 = les 4 cadrans du bas", 9.5, "#55606e");
+  const scr = el("rect", { x: 297, y: 287, width: 198, height: 196, rx: 16, fill: "#06120c", stroke: "#1c4a33", "stroke-width": 2 }, svg);
+  scr.style.cursor = "pointer"; scr.onclick = () => { EC.grand = !EC.grand; majEcran(); };
+  EC.svg = el("g", { "font-family": "ui-monospace, Consolas, monospace" }, svg); majEcran();
   /* knobs 1-4 in the track colours */
   ["--t1","--t2","--t3","--t4"].forEach((c, i) => {
     const x = [553,648,742,838][i];
@@ -685,9 +704,118 @@ function sx(cmd, args, delai = 500) {
   return tour;
 }
 function sxReponse(d) {                                                         /* the bytes after <cmd>, without F7 */
+  if (d[1] === 0x7D && d[2] === 0x46 && d[3] === 0x4C && [23, 24, 26, 32].includes(d[4]))   /* pushes (WATCH): never replies */
+    return ecranPush(d[4], Array.from(d.slice(5, d[d.length - 1] === 0xF7 ? -1 : undefined)));
   if (d[1] !== 0x7D || d[2] !== 0x46 || d[3] !== 0x4C || !SX.att || d[4] !== SX.att.cmd) return;
   SX.att.ok(Array.from(d.slice(5, d[d.length - 1] === 0xF7 ? -1 : undefined)));
 }
+/* ================= the FM-1's screen on the page. The firmware has no screen command: the page draws its own from
+   WATCH pushes (CHANGED = the parameter just touched, named with DESC; RELOAD = sound / track changed) and LIVE op 0
+   (~8 a second: play, tempo, sections, mutes / solos, each track's step, length and level). Tap the screen: big. ===== */
+const EC = { svg: null, grand: false, info: null, desc: {}, noms: {}, pistes: null, live: null, param: null, quand: 0, watch: -1e9, occupe: false };
+const NOM_ENG = (e) => EC.info && e < EC.info.engines.length ? EC.info.engines[e] : e === EC.info?.engines.length ? "BATTERIE" : "?";
+const v14 = (a, i) => (a[i] | a[i + 1] << 7) - 8192;
+function chaines(a, i, n) { const out = []; for (let k = 0; k < n && i < a.length; k++) { let j = a.indexOf(0, i); if (j < 0) j = a.length; out.push(String.fromCharCode(...a.slice(i, j))); i = j + 1; } return [out, i]; }
+async function ecranInfo() {
+  const r = await sx(1, [], 400); if (!r) return;
+  let [[ver], i] = chaines(r, 0, 1); const ne = r[i], pe0 = r[i + 4];
+  const [engines] = chaines(r, i + 5, ne);
+  EC.info = { ver, engines, pe0 };
+}
+async function ecranPistes() {                                                  /* TRACK: engine + preset of each track */
+  const r = await sx(27, [], 300); if (!r) return;
+  const n = r[1], t = []; for (let k = 0; k < n; k++) { const b = 2 + k * 5; t.push({ eng: r[b], pre: r[b + 1] }); }
+  EC.pistes = t;
+  for (const p of t) if (p.eng < (EC.info?.engines.length ?? 0) && !EC.noms[p.eng]) {
+    const q = await sx(10, [p.eng], 400); if (q) EC.noms[p.eng] = chaines(q, 2, q[1])[0];
+  }
+  majEcran();
+}
+async function ecranDesc(sc, id) {
+  const k = sc + ":" + id; if (EC.desc[k]) return EC.desc[k];
+  const r = await sx(5, [sc, id], 300); if (!r) return null;
+  const fmt = r[2], min = v14(r, 3); let [[label, unit], i] = chaines(r, 9, 2); let noms = [];
+  if (fmt === 8) noms = chaines(r, i, 64)[0];
+  return EC.desc[k] = { fmt, min, label, unit, noms };
+}
+async function ecranPush(cmd, a) {
+  if (cmd === 23) {                                                             /* CHANGED: scope, id, v14 */
+    const [sc, id] = a, v = v14(a, 2);
+    EC.param = { sc, id, v, d: EC.desc[sc + ":" + id] || null }; EC.quand = performance.now(); majEcran();
+    if (!EC.param.d) { const d = await ecranDesc(sc, id); if (EC.param && EC.param.sc === sc && EC.param.id === id) { EC.param.d = d; majEcran(); } }
+  } else if (cmd === 24) {                                                      /* RELOAD: the engine parameters mean something else */
+    for (const k in EC.desc) if (k.startsWith("0:")) delete EC.desc[k];
+    ecranPistes();
+  }
+}
+function lireLive(r) {                                                          /* editor_live.c: op, then the state */
+  if (!r || r.length < 32) return null;
+  const t = []; for (let k = 0; k < 4; k++) t.push({ pas: r[20 + k * 3], len: r[21 + k * 3], niv: r[22 + k * 3] });
+  return { joue: !!(r[1] & 1), song: !!(r[1] & 4), fill: !!(r[1] & 16), attend: !!(r[2] & 1), bpm: v14(r, 3), sec: r[5] - 1, dem: r[6] - 1,
+    mute: r[9], solo: r[10], rec: r[11], sel: r[12], fx: r[13] - 1, cpu: r[14], t };
+}
+setInterval(async () => {                                                       /* one request at a time: skip while busy */
+  if (EC.occupe || !SX.ok || !fmOut() || document.hidden || USR.envoi) { if (!fmOut()) { EC.live = null; EC.info = null; } return; }
+  EC.occupe = true;
+  try {
+    if (!EC.info) { await ecranInfo(); if (EC.info) await ecranPistes(); }
+    if (performance.now() - EC.watch > 4000) { const w = await sx(22, [1], 300); if (w) EC.watch = performance.now(); }
+    const l = lireLive(await sx(LIVE, [0], 200));
+    if (l) { if (EC.live && l.sel !== EC.live.sel) ecranPistes(); EC.live = l; }
+    majEcran();
+  } finally { EC.occupe = false; }
+}, 125);
+function ecranTexte() {                                                         /* what both screens show */
+  const L = EC.live, sel = L ? L.sel : 0, p = EC.pistes?.[sel];
+  const piste = sel === 3 ? "BATTERIE" : "PISTE " + (sel + 1);
+  const son = p ? (p.eng < (EC.info?.engines.length ?? 0) ? (EC.noms[p.eng]?.[p.pre] || "") : "") : "";
+  const eng = p ? NOM_ENG(p.eng) : "";
+  let lab = "", val = "";
+  if (EC.param) {
+    const { v, d } = EC.param;
+    lab = d ? d.label : "réglage " + EC.param.id;
+    val = d && d.fmt === 8 ? (d.noms[v - d.min] ?? v) : v + (d?.unit ? " " + d.unit : "");
+  }
+  const recent = performance.now() - EC.quand < 2500;
+  const sect = L ? (L.sec >= 0 ? "ABCD"[L.sec] : "–") + (L.dem >= 0 && L.dem !== L.sec ? "→" + "ABCD"[L.dem] : "") : "";
+  return { L, sel, piste, son, eng, lab, val, recent, sect, ok: !!L };
+}
+function majEcran() {
+  const e = ecranTexte(), col = ["var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)"];
+  if (EC.svg) {                                                                 /* the small one, in the FM-1 drawing */
+    const g = EC.svg; g.replaceChildren();
+    const T = (x, y, s, size, fill, anchor = "start", bold) => { const t = el("text", { x, y, "font-size": size, fill, "text-anchor": anchor, "font-weight": bold ? 700 : 400 }, g); t.textContent = s; return t; };
+    if (!e.ok) { T(396, 380, fmOut() ? "écran : …" : "FM-1 non relié", 15, "#2f6b4a", "middle"); }
+    else {
+      const L = e.L;
+      T(309, 312, (L.joue ? "▶ " : "■ ") + L.bpm + " BPM", 17, L.joue ? "#7dffb0" : "#9dffc6", "start", true);
+      T(483, 312, e.sect, 17, "#ffd77a", "end", true);
+      T(309, 338, e.piste + " " + e.eng, 13, col[e.sel]);
+      T(309, 357, e.son, 13, "#9dffc6");
+      T(396, 392, e.lab || "", 16, e.recent ? "#ffffff" : "#4f8f6c", "middle", true);
+      T(396, 418, e.val === "" ? "" : String(e.val), 22, e.recent ? "#b9ffd4" : "#4f8f6c", "middle", true);
+      L.t.forEach((t, k) => {                                                   /* each track: step / length, and its level */
+        const y = 432 + k * 12, m = L.mute >> k & 1, so = L.solo >> k & 1;
+        T(309, y + 8, String(k + 1), 10, col[k], "start", true);
+        el("rect", { x: 322, y, width: 110, height: 7, rx: 2, fill: "#0d2a1b" }, g);
+        if (t.len) el("rect", { x: 322 + 110 * (t.pas % t.len) / t.len, y, width: Math.max(3, 110 / t.len), height: 7, fill: m ? "#555" : col[k] }, g);
+        el("rect", { x: 438, y, width: Math.max(0, (t.niv - 48) / 80) * 30, height: 7, rx: 2, fill: "#46e0a0" }, g);
+        T(483, y + 8, m ? "M" : so ? "S" : "", 10, m ? "#ff8f87" : "#ffd77a", "end", true);
+      });
+    }
+  }
+  let G = $("grandEcran");                                                      /* the big one, over the page */
+  if (!EC.grand) { if (G) G.hidden = true; return; }
+  if (!G) { G = document.createElement("div"); G.id = "grandEcran"; G.title = "toucher pour fermer"; G.onclick = () => { EC.grand = false; majEcran(); }; document.body.append(G); }
+  G.hidden = false;
+  if (!e.ok) { G.innerHTML = `<div class="g-lab">${fmOut() ? "écran du FM-1 : en attente…" : "FM-1 non relié"}</div>`; return; }
+  const L = e.L, esc = (x) => String(x).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  G.innerHTML = `<div class="g-haut"><span class="${L.joue ? "joue" : ""}">${L.joue ? "▶" : "■"} ${L.bpm} BPM${L.fill ? " · FILL" : ""}${L.attend ? " · REC…" : ""}</span><span class="g-sect">${esc(e.sect)}${L.song ? " · SONG" : ""}</span></div>
+    <div class="g-piste" style="color:${col[e.sel]}">${e.piste} · ${esc(e.eng)} <span>${esc(e.son)}</span></div>
+    <div class="g-lab ${e.recent ? "vif" : ""}">${esc(e.lab || "—")}</div><div class="g-val ${e.recent ? "vif" : ""}">${esc(e.val)}</div>
+    <div class="g-pistes">${L.t.map((t, k) => `<div><b style="color:${col[k]}">${k + 1}</b><i><u style="left:${t.len ? 100 * (t.pas % t.len) / t.len : 0}%;width:${t.len ? Math.max(2, 100 / t.len) : 0}%;background:${L.mute >> k & 1 ? "#555" : col[k]}"></u></i><s style="width:${Math.max(0, (t.niv - 48) / 80) * 100}%"></s><em>${L.mute >> k & 1 ? "M" : L.solo >> k & 1 ? "S" : ""}${L.rec >> k & 1 ? "●" : ""}</em></div>`).join("")}</div>`;
+}
+setInterval(() => { if (EC.param && performance.now() - EC.quand < 3000) majEcran(); }, 500);   /* the touched value fades */
 /* SMC-PAD pads 1-4 = sections A-D, the same keys as the FM-1 panel (firmware ui_layers.c, layer_key, LY_SONG):
    LIVE op 2, layer 7 (SAVE), white key 0-based, acts on key down.
    Tap: keys 0-3 play A-D (on the next bar while playing, loaded at once when stopped).
