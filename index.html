@@ -16,7 +16,7 @@
   header { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--card); }
   h1 { font-size:17px; margin:0; letter-spacing:.02em; white-space:nowrap; }
   h1 small { color:var(--dim); font-weight:400; font-size:13px; margin-left:6px; }
-  h1 img.logo { height:52px; width:auto; vertical-align:middle; display:inline-block; }
+  h1 img.logo { height:40px; width:auto; vertical-align:middle; display:inline-block; }
   .grp { display:flex; align-items:center; gap:6px; }
   .grp > span.l { color:var(--dim); font-size:12px; }
   select { background:#0f1318; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 6px; font:inherit; max-width:200px; }
@@ -271,7 +271,7 @@
 </head>
 <body>
 <header>
-  <h1><img class="logo" src="logo.svg" alt="Studio FM-1"> <small>MPK mini · SMC-PAD · FM-1</small></h1>
+  <h1><img class="logo" src="picto.svg" alt="Studio FM-1"> <small>MPK mini · SMC-PAD · FM-1</small></h1>
   <div class="bloc appareils"><span class="btitre">Appareils</span>
   <span class="grp"><span class="dot" id="dIn"></span><select id="in" title="Clavier (entrée)"></select></span>
   <span class="grp"><span class="dot" id="dOut"></span><select id="out" title="FM-1 (sortie)"></select></span>
@@ -284,7 +284,7 @@
   <span class="grp"><span class="l">Vélocité</span><span class="seg" id="velMode"><button data-v="0">Jeu</button><button data-v="100">Fixe 100</button></span></span>
   </div>
   <div class="bloc modes"><span class="btitre">Modes</span>
-  <button class="plain" id="aaronBtn" title="affiche ou cache la grille de l'Aaron Style (touche A) : cachée, les appareils et les scopes ont plus de place">Grille</button>
+  <button class="plain" id="aaronBtn" title="affiche ou cache la grille du Studio FM-1 (touche A) : cachée, les appareils et les scopes ont plus de place">Grille</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
   <button class="plain" id="visuBtn" title="oscilloscope, spectre et spectrogramme du son du FM-1, sous les appareils">Scopes</button>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
@@ -300,7 +300,7 @@
   <div class="ligne"><div class="barre"><i id="epBarre"></i></div><span class="val" id="epVal"></span></div></div>
 
 <section id="aaron">
-  <span class="titre">Aaron Style</span>
+  <span class="titre">Studio FM-1</span>
   <div class="bloc lecture"><span class="btitre">Lecture</span>
   <button class="plain transport" id="aPlay" title="lecture / pause (barre d'espace)">▶</button>
   <button class="plain transport" id="aStop" title="stop : arrête et revient au début">■</button>
@@ -1371,7 +1371,7 @@ function renderA() {
 }
 /* the Aaron Style is always on (the old "normal" mode was the same without the grid): only the grid is shown or hidden */
 function setGrille(on) { A.grille = on; localStorage.setItem("fm1grille", on ? "1" : "0"); renderA(); drawAll(); }
-function setAaron(on) { if (!on) { aaronSilence(); A.play = false; } A.on = on; if (on) { panic(); A.pos = 0; A.cur = -1; } renderA(); log(on ? "Aaron Style : ▶ pour lancer la boucle, « ● Enr. » pour enregistrer" : "Aaron Style coupé"); }
+function setAaron(on) { if (!on) { aaronSilence(); A.play = false; } A.on = on; if (on) { panic(); A.pos = 0; A.cur = -1; } renderA(); log(on ? "Studio FM-1 : ▶ pour lancer la boucle, « ● Enr. » pour enregistrer" : "Studio FM-1 coupé"); }
 /* transport: play / pause keeps the position, stop goes back to the start */
 function lecture(on) {
   A.play = on; A.nextTime = 0;
