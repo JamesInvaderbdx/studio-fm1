@@ -1,5 +1,25 @@
 # Suivi — Studio FM-1
 
+## 2026-12-06 — Sampleur sur la tablette
+- Micro Jabra (casque Bluetooth, puis sa clé Jabra Link en USB sur adaptateur) : n'apparaît pas dans Chrome, toujours « Par défaut » et « Speakerphone » seulement. Le Jabra en Bluetooth prend aussi la sortie son d'Android.
+- Midi : avec FM-1 et clé Jabra branchés, la barre de niveau ne bougeait ni sur « Par défaut » ni sur « Speakerphone » (ni voix, ni FM-1). Correctif : le son de la page est relancé après la demande d'autorisation du micro (et à chaque appui dans la bande Sampleur), et la ligne d'état dit ce que la page voit (son en marche ou non, entrée ouverte ou muette, fréquence, canaux). À vérifier sur la tablette.
+- Pilotage de la tablette depuis le PC : RustDesk en IP directe (192.168.1.199), « Accès IP direct » et « Contrôle de la saisie » activés côté tablette. Le RustDesk du PC a son serveur d'ID sur 127.0.0.1, donc la connexion par ID ne marche pas. Mobile connecté : la fenêtre miroir ne peut pas être autorisée au contrôle par Claude.
+- Chrome sur Android ne propose que deux entrées : « Par défaut » et « Speakerphone ». Pas de « Felucca » dans la liste.
+- Avec le FM-1 branché en USB, « Speakerphone » entend le FM-1 mais pas la voix : Android prend l'entrée USB à la place du micro intégré. Le micro de la tablette n'est donc pas utilisable en même temps que le FM-1.
+- FM-1 débranché : « Speakerphone » redevient le micro intégré, la voix s'enregistre sur un pad et se rejoue (testé sur la tablette). Méthode : débrancher le FM-1, sampler la voix, rebrancher (les samples restent gardés).
+- PR 7 (fusionnée) : « rien entendu » donne la durée captée, la crête et le seuil (ou « aucun son reçu »).
+- PR 8 (fusionnée) : bouton « Gain auto » dans le sampleur, coupé par défaut (son brut pour le FM-1), gardé dans le navigateur ; seuil -60 dB quand il est actif, -46 dB sinon. Remplace le gain auto mis d'office par la PR 7. Testé dans le navigateur du PC (bouton, mémorisation), pas encore sur la tablette.
+
+## 2026-12-05 (après-midi) — Plein écran et SMC-PAD en Bluetooth
+- Manifest + icônes : « Ajouter à l'écran d'accueil » dans Chrome ouvre la page en plein écran (fusionné, PR 1).
+- Bouton « SMC-PAD Bluetooth » : relie le pad par Web Bluetooth (BLE-MIDI) et le rebranche tout seul s'il se déconnecte (1 s, 2 s… puis toutes les 10 s, et dès qu'on revient sur la page). Ignoré si le SMC-PAD est aussi vu en USB. Décodage testé, pas encore sur la tablette.
+- Bluetooth testé sur la tablette : marche, et se rebranche tout seul. Piège : Chrome doit avoir l'autorisation Android « Appareils à proximité », sinon le pad n'apparaît pas dans la liste.
+- Grille du Mode Aaron au doigt : glisser sur une ligne = choisir des pas ; appui long (0,5 s) sur le nom d'une ligne = toute la ligne ; appui long sur un pas = où coller (le clic droit du doigt). Testé avec un doigt simulé, pas encore sur la tablette.
+- Bouton « ↶ Annuler » (et Ctrl+Z) dans le Mode Aaron : défait la dernière modification de la grille (clic sur un pas, collage, effacement, section rappelée…), jusqu'à 50 retours. Une prise enregistrée en direct (notes à moins de 2 s d'écart) s'annule d'un coup. L'historique repart à zéro quand on recharge la page.
+- Bouton « Effacer la sélection » (et Suppr quand des pas sont choisis) : vide seulement les pas choisis, pas toute la grille.
+- Morceaux (Mode Aaron) : Enregistrer / Ouvrir / ✕ sous un nom (grille + tempo + sections A à D, dans le navigateur) ; ⤓ Fichier télécharge le morceau en .json, ⤒ Charger le rouvre (autre appareil, sauvegarde). Les samples du Sampleur ne sont pas dans le morceau. Rappel : la grille en cours était déjà gardée au rechargement.
+- Boutons du Mode Aaron rangés en 3 groupes de couleur : Lecture (vert), Modifier (bleu), Morceau (violet).
+
 ## 2026-12-05 — Passage sur Android (Galaxy Tab S10 Ultra, Chrome)
 - La page marche sur la tablette : MPK, SMC-PAD et FM-1 détectés une fois le matériel en ordre.
 - Le FM-1 apparaît sous le nom « Felucca » (déjà reconnu par la page).
@@ -14,5 +34,5 @@
 - Sampleur ajouté dans la page (bouton « Sampleur ») : 8 pads, ● enregistre / arrête, pad = jouer, ✕ = effacer, entrée Felucca choisie seule, samples gardés (IndexedDB). Testé avec une fausse entrée audio, pas encore sur la tablette.
 
 ## Prochaine étape
-- Essayer le sampleur sur la tablette (entrée Felucca, où sort le son, retard). Ensuite : le caler sur la grille du Mode Aaron ?
+- Sampleur sur la tablette : « Speakerphone » = le FM-1 tant qu'il est branché. Vérifier sur la tablette : « Gain auto » coupé, sampler le FM-1. Micro avec le FM-1 branché : pas possible dans Chrome ; pistes non testées : couper l'audio USB du FM-1 (SLOOP), micro Bluetooth, Koala Sampler. Ensuite : le caler sur la grille du Mode Aaron ?
 - Plus rien de bloquant. Idées : Suppr sans clavier, mise en page tablette, veille de l'écran (Wake Lock).

@@ -2,8 +2,11 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Clavier FM-1</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d0f12">
+<link rel="icon" href="icone-192.png">
 <style>
   :root { --bg:#0d0f12; --card:#161a20; --line:#262c35; --fg:#e8ecf1; --dim:#8a94a3; --acc:#f5b82e; --ok:#46c37b; --bad:#e5534b;
           --t1:#3d8bff; --t2:#46c37b; --t3:#f5d02e; --t4:#ff8a2a; }
@@ -31,6 +34,14 @@
 
   #aaron { display:none; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:8px 14px; background:#1a1508; border-bottom:1px solid #4a3a12; }
   body.aaron #aaron { display:flex; }
+  /* the Mode Aaron buttons in 3 coloured groups: playing (green), editing (blue), songs (purple) */
+  #aaron .bloc { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:5px 10px 5px 8px; border-radius:10px; border:1px solid; border-left-width:5px; }
+  #aaron .bloc .btitre { font:700 11px system-ui; text-transform:uppercase; letter-spacing:.06em; margin-right:2px; }
+  #aaron .bloc.lecture { background:#0f1f15; border-color:#2e7d4f; } #aaron .bloc.lecture .btitre { color:#5fd38d; }
+  #aaron .bloc.modifier { background:#0e1828; border-color:#2f6fb3; } #aaron .bloc.modifier .btitre { color:#6fb3ff; }
+  #aaron .bloc.morc { background:#1b1228; border-color:#7a4fc0; } #aaron .bloc.morc .btitre { color:#b892ff; }
+  #aaron .bloc.modifier button.plain { border-color:#2f5580; } #aaron .bloc.morc button.plain { border-color:#5a3e8c; }
+  #aaron #aClear { color:#ff9d97; }
   #aaron .titre { font-weight:700; color:var(--acc); letter-spacing:.02em; }
   #aaron .seg button { padding:5px 10px; font-size:13px; }
   #aaron input[type=range] { width:90px; accent-color:var(--acc); }
@@ -56,7 +67,8 @@
   #aGrille .pas.cur { outline:2px solid #fff; outline-offset:-2px; }
   #aGrille .pas.saisie { box-shadow:inset 0 0 0 3px #2f7de1; }
   #aGrille .pas.choisi { background-image:repeating-linear-gradient(45deg, rgba(80,220,140,.45) 0 4px, transparent 4px 8px); border-color:#50dc8c; }   /* copy selection */
-  #aGrille { user-select:none; }                 /* pas à pas: where the next note goes */
+  #aGrille { user-select:none; -webkit-touch-callout:none; }
+  #aGrille .pas, #aGrille .lane { touch-action:none; }                 /* pas à pas: where the next note goes */
   #aaron button#aSaut.cache { visibility:hidden; }                              /* hidden but keeps its place: nothing moves */
   #aClock { font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; }
   button#aaronBtn.on { background:var(--acc); color:#111; border-color:var(--acc); font-weight:700; }
@@ -115,6 +127,7 @@
   #sPads .actions button.enr { color:#e05252; }
   #sPads .actions button.enr.on { background:#e05252; color:#fff; border-color:#e05252; animation:clignote2 .8s steps(2) infinite; }
   @keyframes clignote2 { 50% { opacity:.6; } }
+  button#sAgc.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
   button#sampBtn.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
   body.apprend #sampleur button { outline:1px dashed #2f7de1; outline-offset:1px; }
   kbd { background:#0f1318; border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
@@ -132,6 +145,7 @@
   <button class="plain warn" id="panic" title="Échap">Tout couper</button>
   <button class="plain" id="aaronBtn" title="touche A">Mode Aaron</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
+  <span class="grp"><span class="dot" id="dBle"></span><button class="plain" id="bleBtn" title="relie le SMC-PAD en Bluetooth ; s'il se déconnecte, la page le rebranche toute seule">SMC-PAD Bluetooth</button></span>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
   <span class="l" style="color:var(--dim);font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> piste · <kbd>←</kbd><kbd>→</kbd> octave</span>
   <span id="last"></span>
@@ -142,6 +156,7 @@
 
 <section id="aaron">
   <span class="titre">Mode Aaron</span>
+  <div class="bloc lecture"><span class="btitre">Lecture</span>
   <button class="plain transport" id="aPlay" title="lecture / pause (barre d'espace)">▶</button>
   <button class="plain transport" id="aStop" title="stop : arrête et revient au début">■</button>
   <button class="plain rec" id="aRec" title="ce que tu joues au MPK s'ajoute à la grille">● Enr.</button>
@@ -151,9 +166,23 @@
   <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures, la grille défile pour suivre la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
   <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
   <span id="aClock"></span>
-  <button class="plain" id="aCopier" title="glisse sur une ligne de la grille pour choisir des pas, puis Copier (Ctrl+C)">Copier</button>
-  <button class="plain" id="aColler" title="clic droit sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
-  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK)">Tout effacer</button>
+  </div>
+  <div class="bloc modifier"><span class="btitre">Modifier</span>
+  <button class="plain" id="aAnnuler" title="défait la dernière modification de la grille (Ctrl+Z)">↶ Annuler</button>
+  <button class="plain" id="aEffSel" title="vide seulement les pas choisis (Suppr fait pareil quand des pas sont choisis)">Effacer la sélection</button>
+  <button class="plain" id="aCopier" title="glisse sur une ligne de la grille (souris ou doigt) pour choisir des pas, ou appui long sur son nom pour toute la ligne, puis Copier (Ctrl+C)">Copier</button>
+  <button class="plain" id="aColler" title="clic droit ou appui long sur un pas = où coller, puis Coller (Ctrl+V) : remplace à l'identique, le point avance à la suite">Coller</button>
+  <button class="plain" id="aClear"title="vide les 4 pistes (Suppr : seulement la piste du MPK, ou les pas choisis)">Tout effacer</button>
+  </div>
+  <div class="bloc morc"><span class="btitre">Morceau</span>
+  <span class="grp" id="morceaux"><select id="mSel" title="tes morceaux gardés dans ce navigateur" style="max-width:150px"></select>
+    <button class="plain" id="mOuvrir" title="remplace la grille, le tempo et les sections par ce morceau (↶ Annuler ramène la grille d'avant)">Ouvrir</button>
+    <button class="plain" id="mEnr" title="garde la grille, le tempo et les sections A à D sous un nom">Enregistrer</button>
+    <button class="plain" id="mSuppr" title="oublie ce morceau">✕</button>
+    <button class="plain" id="mFichier" title="télécharge le morceau dans un fichier (pour le garder ailleurs ou le passer sur un autre appareil)">⤓ Fichier</button>
+    <button class="plain" id="mCharger" title="ouvre un morceau depuis un fichier téléchargé avant">⤒ Charger</button>
+    <input type="file" id="mFile" accept=".json,application/json" hidden></span>
+  </div>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
   <div id="aGrille"></div>
 </section>
@@ -162,6 +191,7 @@
   <span class="titre">Sampleur</span>
   <span class="grp"><span class="l">Entrée</span><select id="sSrc" title="le son du FM-1 arrive comme une entrée audio USB (Felucca)"></select></span>
   <span id="sNiv" title="niveau de l'entrée"><i></i></span>
+  <button class="plain" id="sAgc" title="gain automatique : pour un micro trop faible ; laisser coupé pour le FM-1 (garde ses nuances)">Gain auto</button>
   <span class="grp"><span class="l">Volume</span><input type="range" id="sVol" min="0" max="1" step="0.01"></span>
   <span class="note">● = enregistrer (un 2e appui arrête) · pad = jouer · ✕ = effacer · « Apprendre MIDI » pour jouer les pads au SMC-PAD ou au MPK</span>
   <div id="sPads"></div>
@@ -197,13 +227,13 @@ const FM1 = /fm-1|felucca|sloop/i, MPK = /mpk/i, SMCPAD = /^smc-pad/i;
 const PAD_CH = 9;
 const saved = JSON.parse(localStorage.getItem("fm1clavier") || "{}");
 const S = { ch: saved.ch ?? 0, oct: saved.oct ?? 0, vel: saved.vel ?? 0, inName: saved.inName, outName: saved.outName,
-            smcPad: 1, smcKnob: 1, mpkPad: 1, fmMode: saved.fmMode ?? "notes" };
+            smcPad: 1, smcKnob: 1, mpkPad: 1, fmMode: saved.fmMode ?? "notes", smcNom: saved.smcNom, bleVoulu: !!saved.bleVoulu };
 var ML = { on: false, cible: null, liens: saved.midiLiens || {} };            /* Apprendre MIDI: "port|n/c|canal|numéro" -> button key */
 let access = null, input = null, output = null;
 const watched = new Map();                      /* port id -> port, for the lights only */
 const held = new Map();
-const save = () => localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode,
-  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens }));   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
+const save = () => { localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode, smcNom: S.smcNom, bleVoulu: S.bleVoulu,
+  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens })); annulerSuivre(); };   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
 const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const nn = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
 const log = (t) => { $("last").textContent = t; };
@@ -624,6 +654,7 @@ function refreshPorts() {
   fill($("out"), outs, S.outName, FM1, /(?!)/);
   bind();
   /* lights only: SMC-PAD (main port, not its MIDIIN2/3 twins) and the FM-1's own output */
+  const smc = ins.find((p) => SMCPAD.test(p.name)); if (smc && S.smcNom !== smc.name) { S.smcNom = smc.name; save(); }
   for (const p of ins) if (!watched.has(p.id) && (SMCPAD.test(p.name) || FM1.test(p.name))) { p.addEventListener("midimessage", watchMsg); watched.set(p.id, p); }
 }
 function bind(choix) {                                                          /* choix: picked by hand, remember it */
@@ -665,7 +696,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") setOct(S.oct + 1);
   else if (e.key === "Escape") panic();
   else if (e.key === "a" || e.key === "A") setAaron(!A.on);
-  else if (e.key === "Delete" && A.on) aaronClear();
+  else if (e.key === "Delete" && A.on) { if (A.sel) effacerSelection(); else aaronClear(); }
   else if (e.key === " " && A.on) { e.preventDefault(); lecture(!A.play); }
 });
 addEventListener("beforeunload", panic);
@@ -824,10 +855,7 @@ function cellule(box, i, cls, txt, onclick, title) {
   const c = document.createElement("div");
   c.className = "pas" + (i % 4 === 0 ? " q" : "") + (cls ? " " + cls : "") + (i === A.cur ? " cur" : "") + (A.mode === "pas" && i === A.curseur ? " saisie" : "");
   c.dataset.i = i; if (txt) c.textContent = txt; if (title) c.title = title; c.onclick = onclick;
-  c.oncontextmenu = (e) => {
-    e.preventDefault(); A.curseur = i; A.cible = c.dataset.l; renderCur();
-    log(A.clip ? `Coller ici : ${nomLigne(A.cible)}, pas ${i + 1}` : `Pas à pas : prochaine note au pas ${i + 1}`);
-  };
+  c.oncontextmenu = (e) => { e.preventDefault(); pointCollage(c); };
   box.append(c); return c;
 }
 function etiquette(box, html, cls, onclick, title) {
@@ -845,7 +873,7 @@ function renderGrille() {
   for (const ch of [0, 1, 2]) {
     for (const m of bars) {
       if (m === bars[0]) etiquette(box, `${NOM_P[ch]}<small>${S.ch === ch ? "◀ MPK" : ""}${numMes(m)}</small>`, S.ch === ch ? "sel" : "",
-        () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste");
+        () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste · appui long : sélectionner toute la ligne"), box.lastChild.dataset.l = "p" + ch;
       else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite");
       for (let j = 0; j < 16; j++) {
         const i = m * 16 + j, tri = [...P[ch][i]].sort((x, y) => x[0] - y[0]);
@@ -866,7 +894,8 @@ function renderGrille() {
           (e) => {
             if (e.target.classList.contains("moins")) { D.lanes.splice(k, 1); D.grid.splice(k, 1); D.learn = -1; renderGrille(); save(); return; }
             D.learn = D.learn === k ? -1 : k; renderGrille();
-          }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne");
+          }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne · appui long : sélectionner toute la ligne");
+        box.lastChild.dataset.l = "b" + k;
       } else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite bat");      for (let j = 0; j < 16; j++) {
         const i = m * 16 + j;
         cellule(box, i, D.grid[k][i] ? "on bat" : "bat", "", () => { D.grid[k][i] = !D.grid[k][i]; renderGrille(); save(); }, `${l.nom}, pas ${i + 1}`);
@@ -899,27 +928,151 @@ function coller() {
   renderGrille(); renderCur(); save();
   log(`Collé : ${nomLigne(l)}, pas ${de + 1} à ${fin}${fin - de < n ? ` (coupé à la fin de la boucle, ${n - (fin - de)} pas en trop)` : ""} · prochain collage au pas ${A.curseur + 1}`);
 }
-$("aGrille").addEventListener("mousedown", (e) => {
-  const c = e.target.closest(".pas"); if (!c || e.button !== 0) return;
-  A.glisse = { l: c.dataset.l, i0: +c.dataset.i, bouge: false };
+/* mouse AND finger (pointer events): drag along a line = select steps; long press (0,5 s) on a line's name = the whole line;
+   long press on a step = where to paste (the finger's right-click) */
+const APPUI_LONG = 500;
+function pasSous(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest("#aGrille .pas"); }
+function pointCollage(c) {
+  const i = +c.dataset.i; A.curseur = i; A.cible = c.dataset.l; renderCur();
+  log(A.clip ? `Coller ici : ${nomLigne(A.cible)}, pas ${i + 1}` : `Pas à pas : prochaine note au pas ${i + 1}`);
+}
+function ligneEntiere(l) {
+  A.sel = { l, a: 0, b: A.len - 1 }; A.sansClic = true; renderCur();
+  if (navigator.vibrate) navigator.vibrate(20);
+  log(`Sélection : toute la ligne ${nomLigne(l)} (pas 1 à ${A.len}) · Copier (Ctrl+C)`);
+}
+$("aGrille").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  const lane = e.target.closest(".lane[data-l]");
+  if (lane && !e.target.classList.contains("moins")) {
+    const x = e.clientX, y = e.clientY;
+    A.glisse = { lane: true, x, y, minuteur: setTimeout(() => { A.glisse = null; ligneEntiere(lane.dataset.l); }, APPUI_LONG) };
+    return;
+  }
+  const c = e.target.closest(".pas"); if (!c || !c.dataset.l) return;
+  A.glisse = { l: c.dataset.l, i0: +c.dataset.i, bouge: false,
+    minuteur: e.pointerType === "mouse" ? 0 : setTimeout(() => { if (A.glisse && !A.glisse.bouge) { A.glisse = null; A.sansClic = true; pointCollage(c); } }, APPUI_LONG) };
 });
-$("aGrille").addEventListener("mouseover", (e) => {
-  const g = A.glisse, c = e.target.closest(".pas"); if (!g || !c || c.dataset.l !== g.l) return;
+addEventListener("pointermove", (e) => {
+  const g = A.glisse; if (!g) return;
+  if (g.lane) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 10) { clearTimeout(g.minuteur); A.glisse = null; } return; }
+  const c = pasSous(e); if (!c || c.dataset.l !== g.l) return;
   const i = +c.dataset.i; if (i === g.i0 && !g.bouge) return;
+  clearTimeout(g.minuteur);
   g.bouge = true; A.sel = { l: g.l, a: Math.min(g.i0, i), b: Math.max(g.i0, i) }; renderCur();
 });
-addEventListener("mouseup", () => {
+function finGlisse() {
   const g = A.glisse; A.glisse = null; if (!g) return;
+  clearTimeout(g.minuteur); if (g.lane) return;
   if (g.bouge) { A.sansClic = true; log(`Sélection : ${nomLigne(A.sel.l)}, pas ${A.sel.a + 1} à ${A.sel.b + 1} · Copier (Ctrl+C)`); }
   else if (A.sel) { A.sel = null; renderCur(); }                               /* a plain click drops the selection */
-});
+}
+addEventListener("pointerup", finGlisse);
+addEventListener("pointercancel", finGlisse);
+/* Android turns a long press into a right-click: on a name it is the whole-line selection, not a menu */
+$("aGrille").addEventListener("contextmenu", (e) => { if (e.target.closest(".lane")) e.preventDefault(); });
 $("aGrille").addEventListener("click", (e) => { if (A.sansClic) { A.sansClic = false; e.stopPropagation(); } }, true);   /* a drag is not a click on a step */
+/* ---- Annuler: every change of the grid goes through save(); before it is kept, the previous grid goes on a stack.
+   Notes recorded live, close together (< 2 s), make one single undo step: one take = one Annuler. ---- */
+var U = { pile: [], etat: null, quand: 0 };
+function etatGrille() { return JSON.stringify({ len: A.len, P, lanes: D.lanes, grid: D.grid }); }
+function annulerSuivre() {
+  if (!U) return;                                                              /* a save() made while the page is still starting */
+  const now = etatGrille(); if (U.etat === null) { U.etat = now; return; }
+  if (now === U.etat) return;
+  const t = performance.now(), prise = A.rec && A.play && t - U.quand < 2000;
+  if (!prise) { U.pile.push(U.etat); if (U.pile.length > 50) U.pile.shift(); }
+  U.quand = t; U.etat = now; majAnnuler();
+}
+function majAnnuler() { const b = $("aAnnuler"); if (b) b.disabled = !U.pile.length; }
+function annuler() {
+  if (!U.pile.length) { log("Annuler : rien à défaire"); return; }
+  const s = JSON.parse(U.pile.pop());
+  aaronSilence();
+  for (const ch of [0, 1, 2]) P[ch] = s.P[ch];
+  D.lanes = s.lanes; D.grid = s.grid; A.len = s.len; A.curseur %= A.len;
+  if (A.sel && A.sel.b >= A.len) A.sel = null;
+  U.etat = etatGrille(); U.quand = 0;
+  renderA(); save(); majAnnuler();
+  log(`Annulé${U.pile.length ? ` · encore ${U.pile.length} retour${U.pile.length > 1 ? "s" : ""} possible${U.pile.length > 1 ? "s" : ""}` : ""}`);
+}
+$("aAnnuler").onclick = annuler;
+
+/* ---- Morceaux: the grid, the tempo and the sections A-D, kept under a name in this browser, or in a file ---- */
+const MORC = JSON.parse(localStorage.getItem("fm1morceaux") || "{}");
+let morcCourant = localStorage.getItem("fm1morceau") || "";
+function morceauActuel() { return JSON.parse(JSON.stringify({ version: 1, bpm: A.bpm, grille: { len: A.len, P, lanes: D.lanes, grid: D.grid }, sections: SECT_A })); }
+function morceauValide(m) {
+  const g = m && m.grille;
+  return g && [16, 32, 64].includes(g.len) && g.P && [0, 1, 2].every((ch) => okP(g.P[ch])) && Array.isArray(g.lanes) && Array.isArray(g.grid) && g.lanes.length === g.grid.length;
+}
+function morcGarder() { try { localStorage.setItem("fm1morceaux", JSON.stringify(MORC)); localStorage.setItem("fm1morceau", morcCourant); return true; } catch (e) { log("Plus de place dans le navigateur : télécharge des morceaux en fichier et supprime-en"); return false; } }
+function renderMorceaux() {
+  const sel = $("mSel"); sel.replaceChildren();
+  const noms = Object.keys(MORC).sort((a, b) => a.localeCompare(b, "fr"));
+  if (!noms.length) sel.append(new Option("— aucun —", ""));
+  for (const n of noms) sel.append(new Option(n, n));
+  sel.value = noms.includes(morcCourant) ? morcCourant : noms[0] || "";
+}
+function appliquerMorceau(m, nom) {
+  aaronSilence(); A.play = false;
+  const g = m.grille;
+  for (const ch of [0, 1, 2]) P[ch] = g.P[ch];
+  D.lanes = g.lanes.map((l) => ({ nom: l.nom || nomBat(l.n), n: l.n })); D.grid = g.grid.map((r) => Array.from({ length: MAXP }, (_, i) => !!r[i]));
+  A.len = g.len; A.curseur %= A.len; A.sel = null;
+  if (m.bpm) A.bpm = Math.max(40, Math.min(240, +m.bpm || 100));
+  for (const k of Object.keys(SECT_A)) delete SECT_A[k];
+  Object.assign(SECT_A, m.sections || {}); localStorage.setItem("fm1sections", JSON.stringify(SECT_A));
+  morcCourant = nom; morcGarder(); renderMorceaux(); renderA(); save();
+}
+$("mEnr").onclick = () => {
+  const nom = (prompt("Nom du morceau :", morcCourant) || "").trim(); if (!nom) return;
+  if (MORC[nom] && nom !== morcCourant && !confirm(`« ${nom} » existe déjà : le remplacer ?`)) return;
+  MORC[nom] = morceauActuel(); morcCourant = nom;
+  if (morcGarder()) { renderMorceaux(); log(`Morceau « ${nom} » enregistré`); }
+};
+$("mOuvrir").onclick = () => {
+  const nom = $("mSel").value; if (!nom || !MORC[nom]) return log("Ouvrir : aucun morceau enregistré");
+  appliquerMorceau(MORC[nom], nom); log(`Morceau « ${nom} » ouvert · ↶ Annuler ramène la grille d'avant`);
+};
+$("mSuppr").onclick = () => {
+  const nom = $("mSel").value; if (!nom || !confirm(`Oublier le morceau « ${nom} » ?`)) return;
+  delete MORC[nom]; if (morcCourant === nom) morcCourant = ""; morcGarder(); renderMorceaux(); log(`Morceau « ${nom} » oublié`);
+};
+$("mFichier").onclick = () => {
+  const nom = morcCourant || "morceau";
+  const blob = new Blob([JSON.stringify({ nom, ...morceauActuel() }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `Studio FM-1 - ${nom.replace(/[^\p{L}\p{N} ._-]/gu, "")}.json`; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000); log(`Fichier téléchargé : ${a.download}`);
+};
+$("mCharger").onclick = () => $("mFile").click();
+$("mFile").onchange = async () => {
+  const f = $("mFile").files[0]; $("mFile").value = ""; if (!f) return;
+  try {
+    const m = JSON.parse(await f.text()); if (!morceauValide(m)) throw new Error("ce n'est pas un morceau de Studio FM-1");
+    const nom = (m.nom || f.name.replace(/\.json$/i, "")).trim() || "morceau";
+    MORC[nom] = { version: 1, bpm: m.bpm, grille: m.grille, sections: m.sections || {} };
+    appliquerMorceau(MORC[nom], nom); log(`Morceau « ${nom} » chargé depuis le fichier et gardé dans la liste`);
+  } catch (e) { log("Charger : " + e.message); }
+};
+renderMorceaux();
+function effacerSelection() {
+  if (!A.sel) { log("Effacer la sélection : choisis d'abord des pas (glisser, ou appui long sur le nom d'une ligne)"); return; }
+  const { l, a, b } = A.sel;
+  for (let i = a; i <= b; i++) ecrirePas(l, i, l[0] === "p" ? [] : false);
+  aaronSilence(); renderGrille(); save();
+  log(`Effacé : ${nomLigne(l)}, pas ${a + 1} à ${b + 1} · ↶ Annuler pour revenir`);
+}
+$("aEffSel").onclick = effacerSelection;
+U.etat = etatGrille(); majAnnuler();
 $("aCopier").onclick = copier;
 $("aColler").onclick = coller;
 addEventListener("keydown", (e) => {
   if (!A.on || !(e.ctrlKey || e.metaKey) || e.target.tagName === "INPUT") return;
   if (e.key === "c" || e.key === "C") { e.preventDefault(); copier(); }
   else if (e.key === "v" || e.key === "V") { e.preventDefault(); coller(); }
+  else if (e.key === "z" || e.key === "Z") { e.preventDefault(); annuler(); }
 });
 /* the step followed: the blue cursor in pas à pas, else the step being played */
 function pasSuivi() { return A.mode === "pas" ? A.curseur : Math.max(0, A.cur); }
@@ -1055,8 +1208,8 @@ $("mlBtn").onclick = () => setApprendre(!ML.on);
 const NB_S = 8, MAX_S = 20;                                                    /* pads, longest recording in seconds */
 const sSaved = JSON.parse(localStorage.getItem("fm1sampleur") || "{}");
 const SM = { on: false, ctx: null, stream: null, src: null, proc: null, sortie: null, rec: -1, morceaux: null, recLen: 0,
-             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", charge: false };
-const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ vol: SM.vol, dev: SM.dev }));
+             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", agc: !!sSaved.agc, charge: false };
+const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ vol: SM.vol, dev: SM.dev, agc: SM.agc }));
 const idb = new Promise((ok, ko) => {
   const r = indexedDB.open("fm1sampleur", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("pads");
@@ -1095,7 +1248,7 @@ function renderS() {
     b.innerHTML = `${k + 1}<small>${buf ? buf.duration.toFixed(1) + " s" : "vide"}</small>`;
   });
   box.querySelectorAll(".enr").forEach((b, k) => b.classList.toggle("on", SM.rec === k));
-  $("sVol").value = SM.vol;
+  $("sVol").value = SM.vol; $("sAgc").classList.toggle("on", SM.agc);
   $("sampBtn").classList.toggle("on", SM.on); document.body.classList.toggle("sampleur", SM.on);
   marquerLies();
 }
@@ -1107,13 +1260,17 @@ async function sListe() {
   if (pick) sel.value = pick.deviceId;
   return pick ? pick.deviceId : "";
 }
+async function sOuvrir(dev, agc) {
+  return navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: agc, channelCount: 2 } });
+}
 async function sEntree(dev) {                                                  /* open the input; it is only listened to, never sent to the speakers */
   if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());
   if (SM.src) SM.src.disconnect();
-  SM.stream = await navigator.mediaDevices.getUserMedia({ audio: {
-    deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+  SM.stream = await sOuvrir(dev, SM.agc);                                      /* raw sound by default; "Gain auto" for a quiet microphone */
+  const t = SM.stream.getAudioTracks()[0];
   SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc);
-  const t = SM.stream.getAudioTracks()[0], id = t && t.getSettings().deviceId;
+  const id = t && t.getSettings().deviceId;
   if (id) { SM.dev = id; sStore(); }
   /* Android: the microphone permission prompt can leave the page's sound paused; capturing allows restarting it */
   if (SM.ctx.state !== "running") await SM.ctx.resume().catch(() => {});
@@ -1150,7 +1307,7 @@ async function sDemarrer() {
   if (d && d !== SM.dev) await sEntree(d);
   renderS();
   const nom = $("sSrc").selectedOptions[0]?.text || "?";
-  log(`Sampleur : entrée « ${nom} » · ${sEtat()}`);
+  log(`Sampleur : entrée « ${nom} »${SM.agc ? " (gain auto)" : ""} · ${sEtat()}`);
 }
 function setSampleur(on) {
   SM.on = on;
@@ -1163,7 +1320,7 @@ function sEnregistrer(k) {
   if (SM.rec >= 0) sFinEnr();
   if (!SM.stream) { log("Sampleur : pas d'entrée ouverte"); return; }
   SM.rec = k; SM.morceaux = []; SM.recLen = 0; renderS();
-  log(`Enregistrement sur le pad ${k + 1} : joue sur le FM-1, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
+  log(`Enregistrement sur le pad ${k + 1} : joue ou parle, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
 }
 function sFinEnr() {
   const k = SM.rec; if (k < 0) return;
@@ -1171,11 +1328,18 @@ function sFinEnr() {
   const n = SM.recLen, ch = [new Float32Array(n), new Float32Array(n)];
   let o = 0; for (const [g, d] of SM.morceaux) { ch[0].set(g, o); ch[1].set(d, o); o += g.length; }
   SM.morceaux = null;
-  /* trim the silence before and after (threshold ~ -46 dB), keep 5 ms before the attack and 50 ms after the tail */
-  const seuil = 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
+  /* trim the silence before and after (threshold ~ -46 dB, ~ -60 dB with "Gain auto"), keep 5 ms before the attack and 50 ms after the tail */
+  const seuil = SM.agc ? 0.001 : 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
   let a = 0; while (a < n && !fort(a)) a++;
   let b = n - 1; while (b > a && !fort(b)) b--;
-  if (a >= n) { renderS(); log(`Pad ${k + 1} : rien entendu (le FM-1 est-il bien l'entrée choisie ?)`); return; }
+  if (a >= n) {
+    let crete = 0; for (const d of ch) for (let i = 0; i < n; i++) crete = Math.max(crete, Math.abs(d[i]));
+    const db = crete > 0 ? "crête " + (20 * Math.log10(crete)).toFixed(0) + " dB" : "silence total";
+    renderS();
+    log(n === 0 ? `Pad ${k + 1} : aucun son reçu pendant l'enregistrement (l'entrée est peut-être prise par une autre appli)`
+                : `Pad ${k + 1} : rien entendu (${(n / SM.ctx.sampleRate).toFixed(1)} s captées, ${db}, seuil ${(20 * Math.log10(seuil)).toFixed(0)} dB)`);
+    return;
+  }
   const sr = SM.ctx.sampleRate; a = Math.max(0, a - Math.round(sr * 0.005)); b = Math.min(n, b + Math.round(sr * 0.05));
   const v = { sr, ch: ch.map((d) => d.slice(a, b)) };
   SM.bufs[k] = versBuffer(v); renderS();
@@ -1210,12 +1374,79 @@ $("sPads").addEventListener("click", (e) => {
 $("sSrc").onchange = () => sEntree($("sSrc").value).then(() => log(`Sampleur : entrée « ${$("sSrc").selectedOptions[0].text} » · ${sEtat()}`)).catch((e) => log("Sampleur : " + e.message));
 /* any touch in the Sampleur band restarts the page's sound if Android paused it (permission prompt, app switch) */
 $("sampleur").addEventListener("pointerdown", () => { if (SM.ctx && SM.ctx.state !== "running") SM.ctx.resume().then(() => log("Sampleur : " + sEtat())).catch(() => {}); });
+$("sAgc").onclick = () => {
+  SM.agc = !SM.agc; sStore(); renderS();
+  const dit = () => log("Sampleur : gain auto " + (SM.agc ? "activé (micro)" : "coupé (son brut, pour le FM-1)"));
+  if (SM.stream && SM.rec < 0) sEntree(SM.dev).then(dit).catch((e) => log("Sampleur : " + e.message)); else dit();   /* reopen the input with the new setting */
+};
 $("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
 $("sampBtn").onclick = () => setSampleur(!SM.on);
 (function niveau() { $("sNiv").firstChild.style.width = Math.min(100, SM.niveau * 100).toFixed(0) + "%"; requestAnimationFrame(niveau); })();
 renderS();
 
 render(); renderA(); marquerLies();
+/* ================= SMC-PAD over Bluetooth (BLE-MIDI through Web Bluetooth) =================
+   Android drops a Bluetooth MIDI device and never brings it back. The page holds it here instead:
+   one tap on "SMC-PAD Bluetooth" to pick it, then it reconnects by itself whenever it drops.
+   Its messages go through the same path as the USB SMC-PAD (lights, sections, knobs, learned links).
+   If the SMC-PAD is also seen as a MIDI port (USB), the Bluetooth copy is ignored, so nothing plays twice. */
+const BLE_SVC = "03b80e5a-ede8-4b33-a751-6ce34ec4c700", BLE_CHR = "7772e5db-3868-4112-a1a9-f2669d106bf3";
+const BLE = { dev: null, essai: 0, minuteur: null };
+function smcUsb() { return access && [...access.inputs.values()].find((p) => p.state === "connected" && SMCPAD.test(p.name)); }
+function bleEtat(ok, texte) { $("dBle").classList.toggle("ok", ok); if (texte) log(texte); }
+function bleMessage(d) {
+  if (smcUsb()) return;                                                          /* the MIDI port already brings it */
+  watchMsg({ currentTarget: { name: S.smcNom || "SMC-PAD" }, data: Uint8Array.from(d), timeStamp: performance.now() });
+}
+function bleLire(e) {                                                            /* BLE-MIDI packet: header, then [timestamp] status data… */
+  const v = new Uint8Array(e.target.value.buffer); let i = 1, st = 0;
+  while (i < v.length) {
+    if (v[i] & 0x80) { i++; if (i < v.length && (v[i] & 0x80)) { st = v[i]; i++; } }   /* timestamp, then a new status or running status */
+    if (st >= 0xF8) { bleMessage([st]); st = 0; continue; }
+    if (!st || st >= 0xF0) { while (i < v.length && !(v[i] & 0x80)) i++; continue; }    /* SysEx and others: skipped */
+    const n = (st & 0xE0) === 0xC0 ? 1 : 2;
+    if (i + n > v.length) break;
+    bleMessage([st, ...v.slice(i, i + n)]); i += n;
+  }
+}
+async function bleBrancher() {
+  const dev = BLE.dev; if (!dev || dev.gatt.connected) return;
+  clearTimeout(BLE.minuteur);
+  try {
+    const srv = await dev.gatt.connect();
+    const chr = await (await srv.getPrimaryService(BLE_SVC)).getCharacteristic(BLE_CHR);
+    chr.addEventListener("characteristicvaluechanged", bleLire);
+    await chr.startNotifications();
+    BLE.essai = 0; bleEtat(true, `${dev.name || "SMC-PAD"} relié en Bluetooth`);
+  } catch (err) {
+    bleEtat(false);
+    const att = Math.min(10, 1 + BLE.essai++) * 1000;                          /* 1 s, 2 s … then every 10 s, without end */
+    log(`SMC-PAD Bluetooth : nouvel essai dans ${att / 1000} s`);
+    BLE.minuteur = setTimeout(bleBrancher, att);
+  }
+}
+function bleAdopter(dev) {
+  if (BLE.dev === dev) return;
+  BLE.dev = dev;
+  dev.addEventListener("gattserverdisconnected", () => { bleEtat(false, "SMC-PAD Bluetooth perdu, je le rebranche…"); BLE.essai = 0; BLE.minuteur = setTimeout(bleBrancher, 500); });
+  bleBrancher();
+}
+$("bleBtn").onclick = async () => {
+  if (!navigator.bluetooth) return log("Bluetooth indisponible ici : il faut Chrome, et la page en https (la version en ligne)");
+  if (BLE.dev && !BLE.dev.gatt.connected) { BLE.essai = 0; return bleBrancher(); }
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [BLE_SVC] }] });
+    S.bleVoulu = true; save();
+    if (BLE.dev && BLE.dev !== dev && BLE.dev.gatt.connected) BLE.dev.gatt.disconnect();
+    BLE.dev = null; bleAdopter(dev);
+  } catch (err) { if (err.name !== "NotFoundError") log("Bluetooth : " + err.message); }
+};
+/* coming back to the page (screen woke up, app reopened): reconnect at once */
+document.addEventListener("visibilitychange", () => { if (!document.hidden && BLE.dev && !BLE.dev.gatt.connected) { BLE.essai = 0; bleBrancher(); } });
+/* page reopened: Chrome may give back the device already allowed, with no tap needed */
+if (S.bleVoulu && navigator.bluetooth && navigator.bluetooth.getDevices)
+  navigator.bluetooth.getDevices().then((ds) => { const d = ds[0]; if (d) bleAdopter(d); }, () => {});
+
 if (!navigator.requestMIDIAccess) log("Ce navigateur n'a pas le MIDI : ouvre la page dans Chrome ou Edge.");
 /* SysEx is needed to talk to SLOOP (sections); if Chrome's SysEx permission is refused, the page still works without it */
 else navigator.requestMIDIAccess({ sysex: true }).then((a) => ({ a, sx: true }), () => navigator.requestMIDIAccess({ sysex: false }).then((a) => ({ a, sx: false }))).then(({ a, sx }) => {
