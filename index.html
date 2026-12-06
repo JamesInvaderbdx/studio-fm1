@@ -1266,8 +1266,18 @@ async function sListe() {
   return pick ? pick.deviceId : "";
 }
 async function sOuvrir(dev, agc) {
-  return navigator.mediaDevices.getUserMedia({ audio: {
-    deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: agc, channelCount: 2 } });
+  const base = { deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: agc };
+  try { return await navigator.mediaDevices.getUserMedia({ audio: { ...base, channelCount: 2 } }); }
+  catch (e) {
+    if (e.name !== "OverconstrainedError") throw e;
+    try { return await navigator.mediaDevices.getUserMedia({ audio: base }); }      /* an input that is mono only (Bluetooth, micro) */
+    catch (e2) {
+      if (e2.name !== "OverconstrainedError" || !dev) throw e2;
+      await sListe();                                                          /* the input is gone (unplugged): fresh list, default input */
+      log("Sampleur : cette entrée n'est plus là, retour sur « Par défaut »");
+      return navigator.mediaDevices.getUserMedia({ audio: { ...base, deviceId: undefined } });
+    }
+  }
 }
 async function sEntree(dev) {                                                  /* open the input; it is only listened to, never sent to the speakers */
   if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());
@@ -1385,6 +1395,12 @@ $("sAgc").onclick = () => {
   const dit = () => log("Sampleur : gain auto " + (SM.agc ? "activé (micro)" : "coupé (son brut, pour le FM-1)"));
   if (SM.stream && SM.rec < 0) sEntree(SM.dev).then(dit).catch((e) => log("Sampleur : " + e.message)); else dit();   /* reopen the input with the new setting */
 };
+/* a device plugged or unplugged (USB key, Bluetooth headset): refresh the list of inputs, keep the one in use if still there */
+navigator.mediaDevices?.addEventListener?.("devicechange", () => {
+  if (!SM.on) return;
+  const avant = $("sSrc").value;
+  sListe().then(() => { if (SM.dev && [...$("sSrc").options].some((o) => o.value === SM.dev)) $("sSrc").value = SM.dev; if ($("sSrc").value !== avant) log("Sampleur : liste des entrées mise à jour"); }).catch(() => {});
+});
 $("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
 $("sampBtn").onclick = () => setSampleur(!SM.on);
 /* the state, always in sight in the band (the header's status line can be out of view on a tablet) */
