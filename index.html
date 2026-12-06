@@ -1258,13 +1258,20 @@ async function sListe() {
   if (pick) sel.value = pick.deviceId;
   return pick ? pick.deviceId : "";
 }
+const estFm1 = (nom) => /felucca|fm-1|sloop|usb/i.test(nom || "");
+async function sOuvrir(dev, agc) {
+  return navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: agc, channelCount: 2 } });
+}
 async function sEntree(dev) {                                                  /* open the input; it is only listened to, never sent to the speakers */
   if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());
   if (SM.src) SM.src.disconnect();
-  SM.stream = await navigator.mediaDevices.getUserMedia({ audio: {
-    deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+  SM.stream = await sOuvrir(dev, false);                                       /* raw sound for the FM-1 */
+  let t = SM.stream.getAudioTracks()[0];
+  SM.micro = !!t && !estFm1(t.label);                                          /* a microphone (e.g. the tablet's): gain on, or the voice stays too quiet */
+  if (SM.micro) { t.stop(); SM.stream = await sOuvrir(dev, true); t = SM.stream.getAudioTracks()[0]; }
   SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc);
-  const t = SM.stream.getAudioTracks()[0], id = t && t.getSettings().deviceId;
+  const id = t && t.getSettings().deviceId;
   if (id) { SM.dev = id; sStore(); }
 }
 async function sDemarrer() {
@@ -1294,7 +1301,7 @@ async function sDemarrer() {
   if (d && d !== SM.dev) await sEntree(d);
   renderS();
   const nom = $("sSrc").selectedOptions[0]?.text || "?";
-  log(/felucca|fm-1|sloop/i.test(nom) ? `Sampleur : entrée ${nom} · ● pour enregistrer` : `Sampleur : entrée « ${nom} », choisis Felucca (le FM-1) si elle est dans la liste`);
+  log(estFm1(nom) ? `Sampleur : entrée ${nom} · ● pour enregistrer` : `Sampleur : entrée « ${nom} » (micro, gain auto) · ● pour enregistrer, ou choisis Felucca pour le FM-1`);
 }
 function setSampleur(on) {
   SM.on = on;
@@ -1307,7 +1314,7 @@ function sEnregistrer(k) {
   if (SM.rec >= 0) sFinEnr();
   if (!SM.stream) { log("Sampleur : pas d'entrée ouverte"); return; }
   SM.rec = k; SM.morceaux = []; SM.recLen = 0; renderS();
-  log(`Enregistrement sur le pad ${k + 1} : joue sur le FM-1, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
+  log(`Enregistrement sur le pad ${k + 1} : ${SM.micro ? "parle ou joue près du micro" : "joue sur le FM-1"}, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
 }
 function sFinEnr() {
   const k = SM.rec; if (k < 0) return;
@@ -1315,11 +1322,18 @@ function sFinEnr() {
   const n = SM.recLen, ch = [new Float32Array(n), new Float32Array(n)];
   let o = 0; for (const [g, d] of SM.morceaux) { ch[0].set(g, o); ch[1].set(d, o); o += g.length; }
   SM.morceaux = null;
-  /* trim the silence before and after (threshold ~ -46 dB), keep 5 ms before the attack and 50 ms after the tail */
-  const seuil = 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
+  /* trim the silence before and after (threshold ~ -46 dB for the FM-1, ~ -60 dB for a microphone), keep 5 ms before the attack and 50 ms after the tail */
+  const seuil = SM.micro ? 0.001 : 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
   let a = 0; while (a < n && !fort(a)) a++;
   let b = n - 1; while (b > a && !fort(b)) b--;
-  if (a >= n) { renderS(); log(`Pad ${k + 1} : rien entendu (le FM-1 est-il bien l'entrée choisie ?)`); return; }
+  if (a >= n) {
+    let crete = 0; for (const d of ch) for (let i = 0; i < n; i++) crete = Math.max(crete, Math.abs(d[i]));
+    const db = crete > 0 ? "crête " + (20 * Math.log10(crete)).toFixed(0) + " dB" : "silence total";
+    renderS();
+    log(n === 0 ? `Pad ${k + 1} : aucun son reçu pendant l'enregistrement (l'entrée est peut-être prise par une autre appli)`
+                : `Pad ${k + 1} : rien entendu (${(n / SM.ctx.sampleRate).toFixed(1)} s captées, ${db}, seuil ${(20 * Math.log10(seuil)).toFixed(0)} dB)`);
+    return;
+  }
   const sr = SM.ctx.sampleRate; a = Math.max(0, a - Math.round(sr * 0.005)); b = Math.min(n, b + Math.round(sr * 0.05));
   const v = { sr, ch: ch.map((d) => d.slice(a, b)) };
   SM.bufs[k] = versBuffer(v); renderS();
