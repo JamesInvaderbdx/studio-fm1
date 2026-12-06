@@ -1115,6 +1115,13 @@ async function sEntree(dev) {                                                  /
   SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc);
   const t = SM.stream.getAudioTracks()[0], id = t && t.getSettings().deviceId;
   if (id) { SM.dev = id; sStore(); }
+  /* Android: the microphone permission prompt can leave the page's sound paused; capturing allows restarting it */
+  if (SM.ctx.state !== "running") await SM.ctx.resume().catch(() => {});
+}
+/* what the page sees, for when nothing moves: sound running?, input live?, its sample rate */
+function sEtat() {
+  const t = SM.stream && SM.stream.getAudioTracks()[0], st = t ? t.getSettings() : {};
+  return `son ${SM.ctx ? (SM.ctx.state === "running" ? "en marche" : SM.ctx.state) + " " + SM.ctx.sampleRate + " Hz" : "absent"} · entrée ${t ? (t.readyState === "live" ? "ouverte" : t.readyState) + (t.muted ? " mais muette" : "") + (st.sampleRate ? " " + st.sampleRate + " Hz" : "") + (st.channelCount ? " " + st.channelCount + (st.channelCount > 1 ? " canaux" : " canal") : "") : "fermée"}`;
 }
 async function sDemarrer() {
   if (!SM.ctx) {
@@ -1131,7 +1138,7 @@ async function sDemarrer() {
       if (SM.recLen > MAX_S * SM.ctx.sampleRate) sFinEnr();
     };
   }
-  if (SM.ctx.state === "suspended") await SM.ctx.resume();
+  SM.ctx.resume().catch(() => {});                                            /* within the tap; not awaited (Android may hold it) */
   if (!SM.charge) {
     SM.charge = true;
     try { const tout = await idbTout(); for (const k of Object.keys(tout)) if (+k < NB_S) SM.bufs[+k] = versBuffer(tout[k]); }
@@ -1143,7 +1150,7 @@ async function sDemarrer() {
   if (d && d !== SM.dev) await sEntree(d);
   renderS();
   const nom = $("sSrc").selectedOptions[0]?.text || "?";
-  log(/felucca|fm-1|sloop/i.test(nom) ? `Sampleur : entrée ${nom} · ● pour enregistrer` : `Sampleur : entrée « ${nom} », choisis Felucca (le FM-1) si elle est dans la liste`);
+  log(`Sampleur : entrée « ${nom} » · ${sEtat()}`);
 }
 function setSampleur(on) {
   SM.on = on;
@@ -1200,7 +1207,9 @@ $("sPads").addEventListener("click", (e) => {
   else if (v[0] === "x") sEffacer(+v.slice(1) - 1);
   else if (e.detail === 0) sJouer(+v - 1);
 });
-$("sSrc").onchange = () => sEntree($("sSrc").value).then(() => log("Sampleur : entrée " + $("sSrc").selectedOptions[0].text)).catch((e) => log("Sampleur : " + e.message));
+$("sSrc").onchange = () => sEntree($("sSrc").value).then(() => log(`Sampleur : entrée « ${$("sSrc").selectedOptions[0].text} » · ${sEtat()}`)).catch((e) => log("Sampleur : " + e.message));
+/* any touch in the Sampleur band restarts the page's sound if Android paused it (permission prompt, app switch) */
+$("sampleur").addEventListener("pointerdown", () => { if (SM.ctx && SM.ctx.state !== "running") SM.ctx.resume().then(() => log("Sampleur : " + sEtat())).catch(() => {}); });
 $("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
 $("sampBtn").onclick = () => setSampleur(!SM.on);
 (function niveau() { $("sNiv").firstChild.style.width = Math.min(100, SM.niveau * 100).toFixed(0) + "%"; requestAnimationFrame(niveau); })();
