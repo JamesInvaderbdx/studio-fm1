@@ -128,6 +128,13 @@
   #sPads .actions button { flex:1; background:#1e242c; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 0; font:inherit; font-size:12px; cursor:pointer; touch-action:manipulation; }
   #sPads .actions button.enr { color:#e05252; }
   #sPads .actions button.fm { color:#7dffb0; font-size:11px; }
+  #sMsg { width:100%; font:12px ui-monospace, Consolas, monospace; color:#b9ffd4; min-height:15px; }
+  #sChoix { display:none; width:100%; gap:8px; align-items:center; flex-wrap:wrap; padding:8px; border:1px solid #2fae6a; border-radius:8px; background:#0b1a12; }
+  #sChoix.vu { display:flex; }
+  #sChoix .q { color:#b9ffd4; font-weight:600; margin-right:6px; }
+  #sChoix button { background:#173252; color:#cfe6ff; border:1px solid #2f6fb3; border-radius:8px; padding:10px 14px; font:inherit; cursor:pointer; touch-action:manipulation; }
+  #sChoix button small { display:block; font-size:11px; color:#8fb8e0; }
+  #sChoix button.non { background:#1e242c; color:var(--fg); border-color:var(--line); }
   #sPads .actions button.fm.on { background:#2fae6a; color:#111; }
   #sPads .actions button.enr.on { background:#e05252; color:#fff; border-color:#e05252; animation:clignote2 .8s steps(2) infinite; }
   @keyframes clignote2 { 50% { opacity:.6; } }
@@ -200,6 +207,8 @@
   <button class="plain" id="sAgc" title="gain automatique : pour un micro trop faible ; laisser coupé pour le FM-1 (garde ses nuances)">Gain auto</button>
   <span class="grp"><span class="l">Volume</span><input type="range" id="sVol" min="0" max="1" step="0.01"></span>
   <span class="note">● = enregistrer (un 2e appui arrête) · pad = jouer · ✕ = effacer · « Apprendre MIDI » pour jouer les pads au SMC-PAD ou au MPK</span>
+  <div id="sMsg"></div>
+  <div id="sChoix"></div>
   <div id="sPads"></div>
 </section>
 
@@ -242,7 +251,7 @@ const save = () => { localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.c
   aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens })); annulerSuivre(); };   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
 const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const nn = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
-const log = (t) => { $("last").textContent = t; };
+const log = (t) => { $("last").textContent = t; if (document.body.classList.contains("sampleur")) $("sMsg").textContent = t; };   /* the header's line can be out of view on a tablet */
 
 /* ================= drawing helpers ================= */
 function el(tag, attrs, parent) {
@@ -1453,6 +1462,19 @@ function lireInfo(r) {
 }
 const decrire = (e) => e && e.zones ? `« ${e.nom || "sans nom"} » (${e.kio} Kio)` : "vide";
 async function infoFm1() { let r = null; for (let i = 0; i < 3 && !r; i++) r = await sx(15, [], 1500); return r; }   /* the first frame can be lost */
+function choisirSlot(k, slots) {                                              /* -> 1..4, or 0 = cancelled */
+  return new Promise((ok) => {
+    const box = $("sChoix"); box.replaceChildren();
+    const q = document.createElement("span"); q.className = "q"; q.textContent = `Pad ${k + 1} → quel emplacement du FM-1 ? (son contenu sera remplacé)`; box.append(q);
+    const fini = (n) => { box.classList.remove("vu"); box.replaceChildren(); ok(n); };
+    slots.forEach((e, i) => {
+      const b = document.createElement("button"); b.innerHTML = `USR${i + 1}<small>${decrire(e)}</small>`;
+      b.onclick = () => fini(i + 1); box.append(b);
+    });
+    const non = document.createElement("button"); non.className = "non"; non.textContent = "Annuler"; non.onclick = () => fini(0); box.append(non);
+    box.classList.add("vu");
+  });
+}
 async function versFm1(k) {
   const buf = SM.bufs[k], b = $("sPads").querySelector(`[data-v="f${k + 1}"]`);
   if (!buf) { log(`Pad ${k + 1} vide : rien à envoyer`); return; }
@@ -1460,10 +1482,8 @@ async function versFm1(k) {
   if (!SX.ok || !fmOut()) { log(`FM-1 injoignable${SX.ok ? "" : " (SysEx refusé dans Chrome)"} : rien envoyé`); return; }
   const info0 = await infoFm1();
   if (!info0) { log("Le FM-1 ne répond pas (SLOOP à jour ? éditeur web SLOOP fermé ?) : rien envoyé"); return; }
-  const contenu = lireInfo(info0).map((e, i) => `USR${i + 1} : ${decrire(e)}`).join("\n");
-  const rep = prompt(`Envoyer le pad ${k + 1} dans quel emplacement du FM-1 ?\n${contenu}\n\nTape 1, 2, 3 ou 4 : ce qu'il contient sera remplacé.`, String(USR.dernier));
-  if (rep === null) return;
-  const n = parseInt(rep, 10); if (!(n >= 1 && n <= 4)) { log("Emplacement : 1, 2, 3 ou 4"); return; }
+  const n = await choisirSlot(k, lireInfo(info0));                            /* buttons in the page: prompt() shows badly in full screen */
+  if (!n) { log("Envoi vers le FM-1 annulé"); return; }
   USR.dernier = n; localStorage.setItem("fm1sampleur", JSON.stringify({ ...JSON.parse(localStorage.getItem("fm1sampleur") || "{}"), usr: n }));
   const slot = n - 1, s = slotFm1(buf, "PAD" + (k + 1));
   USR.envoi = true; b.classList.add("on");
