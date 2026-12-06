@@ -2,6 +2,8 @@
 
 ## 2026-12-06 — Sampleur sur la tablette
 - Micro Jabra (casque Bluetooth, puis sa clé Jabra Link en USB sur adaptateur) : n'apparaît pas dans Chrome, toujours « Par défaut » et « Speakerphone » seulement. Le Jabra en Bluetooth prend aussi la sortie son d'Android.
+- Cause trouvée du « silence total » : l'appel vocal avec Claude sur la tablette occupe le micro, Android ne donne que du silence à Chrome. Appel passé sur le téléphone : « Speakerphone » entend la voix. Faire les appels vocaux sur un autre appareil que la tablette quand on sample.
+- Bande Sampleur : ligne d'état (son, entrée, traitement, niveau, erreur) ajoutée, et bouton ⟳ Recharger dans l'en-tête (plein écran : ni F5 ni menu).
 - Midi : avec FM-1 et clé Jabra branchés, la barre de niveau ne bougeait ni sur « Par défaut » ni sur « Speakerphone » (ni voix, ni FM-1). Correctif : le son de la page est relancé après la demande d'autorisation du micro (et à chaque appui dans la bande Sampleur), et la ligne d'état dit ce que la page voit (son en marche ou non, entrée ouverte ou muette, fréquence, canaux). À vérifier sur la tablette.
 - Pilotage de la tablette depuis le PC : RustDesk en IP directe (192.168.1.199), « Accès IP direct » et « Contrôle de la saisie » activés côté tablette. Le RustDesk du PC a son serveur d'ID sur 127.0.0.1, donc la connexion par ID ne marche pas. Mobile connecté : la fenêtre miroir ne peut pas être autorisée au contrôle par Claude.
 - Chrome sur Android ne propose que deux entrées : « Par défaut » et « Speakerphone ». Pas de « Felucca » dans la liste.
