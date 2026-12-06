@@ -127,6 +127,7 @@
   #sPads .actions button.enr { color:#e05252; }
   #sPads .actions button.enr.on { background:#e05252; color:#fff; border-color:#e05252; animation:clignote2 .8s steps(2) infinite; }
   @keyframes clignote2 { 50% { opacity:.6; } }
+  button#sAgc.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
   button#sampBtn.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
   body.apprend #sampleur button { outline:1px dashed #2f7de1; outline-offset:1px; }
   kbd { background:#0f1318; border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
@@ -190,6 +191,7 @@
   <span class="titre">Sampleur</span>
   <span class="grp"><span class="l">Entrée</span><select id="sSrc" title="le son du FM-1 arrive comme une entrée audio USB (Felucca)"></select></span>
   <span id="sNiv" title="niveau de l'entrée"><i></i></span>
+  <button class="plain" id="sAgc" title="gain automatique : pour un micro trop faible ; laisser coupé pour le FM-1 (garde ses nuances)">Gain auto</button>
   <span class="grp"><span class="l">Volume</span><input type="range" id="sVol" min="0" max="1" step="0.01"></span>
   <span class="note">● = enregistrer (un 2e appui arrête) · pad = jouer · ✕ = effacer · « Apprendre MIDI » pour jouer les pads au SMC-PAD ou au MPK</span>
   <div id="sPads"></div>
@@ -1206,8 +1208,8 @@ $("mlBtn").onclick = () => setApprendre(!ML.on);
 const NB_S = 8, MAX_S = 20;                                                    /* pads, longest recording in seconds */
 const sSaved = JSON.parse(localStorage.getItem("fm1sampleur") || "{}");
 const SM = { on: false, ctx: null, stream: null, src: null, proc: null, sortie: null, rec: -1, morceaux: null, recLen: 0,
-             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", charge: false };
-const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ vol: SM.vol, dev: SM.dev }));
+             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", agc: !!sSaved.agc, charge: false };
+const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ vol: SM.vol, dev: SM.dev, agc: SM.agc }));
 const idb = new Promise((ok, ko) => {
   const r = indexedDB.open("fm1sampleur", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("pads");
@@ -1246,7 +1248,7 @@ function renderS() {
     b.innerHTML = `${k + 1}<small>${buf ? buf.duration.toFixed(1) + " s" : "vide"}</small>`;
   });
   box.querySelectorAll(".enr").forEach((b, k) => b.classList.toggle("on", SM.rec === k));
-  $("sVol").value = SM.vol;
+  $("sVol").value = SM.vol; $("sAgc").classList.toggle("on", SM.agc);
   $("sampBtn").classList.toggle("on", SM.on); document.body.classList.toggle("sampleur", SM.on);
   marquerLies();
 }
@@ -1258,7 +1260,6 @@ async function sListe() {
   if (pick) sel.value = pick.deviceId;
   return pick ? pick.deviceId : "";
 }
-const estFm1 = (nom) => /felucca|fm-1|sloop|usb/i.test(nom || "");
 async function sOuvrir(dev, agc) {
   return navigator.mediaDevices.getUserMedia({ audio: {
     deviceId: dev ? { exact: dev } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: agc, channelCount: 2 } });
@@ -1266,10 +1267,8 @@ async function sOuvrir(dev, agc) {
 async function sEntree(dev) {                                                  /* open the input; it is only listened to, never sent to the speakers */
   if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());
   if (SM.src) SM.src.disconnect();
-  SM.stream = await sOuvrir(dev, false);                                       /* raw sound for the FM-1 */
-  let t = SM.stream.getAudioTracks()[0];
-  SM.micro = !!t && !estFm1(t.label);                                          /* a microphone (e.g. the tablet's): gain on, or the voice stays too quiet */
-  if (SM.micro) { t.stop(); SM.stream = await sOuvrir(dev, true); t = SM.stream.getAudioTracks()[0]; }
+  SM.stream = await sOuvrir(dev, SM.agc);                                      /* raw sound by default; "Gain auto" for a quiet microphone */
+  const t = SM.stream.getAudioTracks()[0];
   SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc);
   const id = t && t.getSettings().deviceId;
   if (id) { SM.dev = id; sStore(); }
@@ -1301,7 +1300,7 @@ async function sDemarrer() {
   if (d && d !== SM.dev) await sEntree(d);
   renderS();
   const nom = $("sSrc").selectedOptions[0]?.text || "?";
-  log(estFm1(nom) ? `Sampleur : entrée ${nom} · ● pour enregistrer` : `Sampleur : entrée « ${nom} » (micro, gain auto) · ● pour enregistrer, ou choisis Felucca pour le FM-1`);
+  log(`Sampleur : entrée « ${nom} »${SM.agc ? " (gain auto)" : ""} · ● pour enregistrer`);
 }
 function setSampleur(on) {
   SM.on = on;
@@ -1314,7 +1313,7 @@ function sEnregistrer(k) {
   if (SM.rec >= 0) sFinEnr();
   if (!SM.stream) { log("Sampleur : pas d'entrée ouverte"); return; }
   SM.rec = k; SM.morceaux = []; SM.recLen = 0; renderS();
-  log(`Enregistrement sur le pad ${k + 1} : ${SM.micro ? "parle ou joue près du micro" : "joue sur le FM-1"}, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
+  log(`Enregistrement sur le pad ${k + 1} : joue ou parle, puis ● de nouveau pour arrêter (${MAX_S} s au plus)`);
 }
 function sFinEnr() {
   const k = SM.rec; if (k < 0) return;
@@ -1322,8 +1321,8 @@ function sFinEnr() {
   const n = SM.recLen, ch = [new Float32Array(n), new Float32Array(n)];
   let o = 0; for (const [g, d] of SM.morceaux) { ch[0].set(g, o); ch[1].set(d, o); o += g.length; }
   SM.morceaux = null;
-  /* trim the silence before and after (threshold ~ -46 dB for the FM-1, ~ -60 dB for a microphone), keep 5 ms before the attack and 50 ms after the tail */
-  const seuil = SM.micro ? 0.001 : 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
+  /* trim the silence before and after (threshold ~ -46 dB, ~ -60 dB with "Gain auto"), keep 5 ms before the attack and 50 ms after the tail */
+  const seuil = SM.agc ? 0.001 : 0.005, fort = (i) => Math.abs(ch[0][i]) > seuil || Math.abs(ch[1][i]) > seuil;
   let a = 0; while (a < n && !fort(a)) a++;
   let b = n - 1; while (b > a && !fort(b)) b--;
   if (a >= n) {
@@ -1366,7 +1365,12 @@ $("sPads").addEventListener("click", (e) => {
   else if (e.detail === 0) sJouer(+v - 1);
 });
 $("sSrc").onchange = () => sEntree($("sSrc").value).then(() => log("Sampleur : entrée " + $("sSrc").selectedOptions[0].text)).catch((e) => log("Sampleur : " + e.message));
-$("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
+$("sAgc").onclick = () => {
+  SM.agc = !SM.agc; sStore(); renderS();
+  const dit = () => log("Sampleur : gain auto " + (SM.agc ? "activé (micro)" : "coupé (son brut, pour le FM-1)"));
+  if (SM.stream && SM.rec < 0) sEntree(SM.dev).then(dit).catch((e) => log("Sampleur : " + e.message)); else dit();   /* reopen the input with the new setting */
+};
+$("sVol").oninput =() => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
 $("sampBtn").onclick = () => setSampleur(!SM.on);
 (function niveau() { $("sNiv").firstChild.style.width = Math.min(100, SM.niveau * 100).toFixed(0) + "%"; requestAnimationFrame(niveau); })();
 renderS();
