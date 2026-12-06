@@ -12,7 +12,7 @@ Une page web qui transforme un **M-VAVE FM-1** sous firmware **[SLOOP](https://g
 - **Montre tout** : les trois appareils sont dessinés à l'écran, et chaque touche, pad ou potard s'allume quand on le touche. Un écran flottant affiche ce que le potard tourné règle et sa valeur.
 - **Tempo au potard** : la page envoie l'horloge MIDI au FM-1. Le potard K3 du MPK règle le tempo de 40 à 240 BPM.
 - **Sections au pad** : sur le SMC-PAD, un appui sur Section A à D la joue (à la mesure suivante), et un appui maintenu y range la boucle en cours, même pendant la lecture.
-- **Mode Aaron** : un enregistreur en grille (16, 32 ou 64 pas, 3 pistes et une batterie), en direct ou pas à pas, avec copier-coller. Il suit le tempo, et chaque section garde sa propre grille.
+- **Mode Aaron** (toujours là ; le bouton « Grille » la cache pour laisser de la place) : un enregistreur en grille (16, 32 ou 64 pas, 3 pistes et une batterie), en direct ou pas à pas, avec copier-coller. Il suit le tempo, et chaque section garde sa propre grille.
 - **Potards du SMC-PAD** : la banque 1 règle le son de la piste jouée (filtre, résonance, réverb, écho, enveloppe, volume) ; la banque 2 est un petit mixeur (volume et réverb de chaque piste).
 - **Sampleur** : 8 pads qui enregistrent le son du FM-1 (il arrive par l'USB comme une entrée audio, « Felucca ») et le rejouent sur la sortie son de l'appareil. Silence coupé au début et à la fin, samples gardés dans le navigateur ; les pads se jouent au doigt ou, via « Apprendre MIDI », depuis le SMC-PAD ou le MPK. Le bouton **→FM** sous un pad envoie le sample dans un emplacement du FM-1 (USR1 à USR4, ~7 s, protocole SysEx de SLOOP) : il se joue alors depuis le FM-1 (piste en moteur SAMPLE), par sa sortie.
 - **Apprendre MIDI** : n'importe quel bouton ou pad d'un contrôleur peut appuyer sur un bouton de la page.
@@ -66,7 +66,7 @@ La page trouve les appareils à leur nom (`FM-1`, `Felucca` ou `SLOOP` ; `MPK` ;
 | SMC-PAD | pads 13 à 16 | piste jouée par le MPK |
 | SMC-PAD | potards, banque 1 | son de la piste : filtre, résonance, réverb, écho, attaque, decay, release, volume |
 | SMC-PAD | potards, banque 2 | volume puis réverb de chaque piste |
-| Ordinateur | A | Mode Aaron |
+| Ordinateur | A | afficher / cacher la grille du Mode Aaron |
 | Ordinateur | Échap | tout couper |
 | Ordinateur | Espace | lecture / pause de la grille |
 

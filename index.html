@@ -265,6 +265,7 @@
   #visu .vtete .lcd { margin-left:auto; font-size:11px; font-weight:400; max-width:60%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   #visu .vnote { margin-left:auto; color:var(--dim); }
   #visu canvas { flex:1; min-height:0; width:100%; display:block; border-radius:6px; background:#030806; box-shadow:inset 0 2px 10px rgba(0,0,0,.9); }
+  body.sansGrille #aFenetre { display:none; }
 </style>
 </head>
 <body>
@@ -282,7 +283,7 @@
   <span class="grp"><span class="l">Vélocité</span><span class="seg" id="velMode"><button data-v="0">Jeu</button><button data-v="100">Fixe 100</button></span></span>
   </div>
   <div class="bloc modes"><span class="btitre">Modes</span>
-  <button class="plain" id="aaronBtn" title="touche A">Mode Aaron</button>
+  <button class="plain" id="aaronBtn" title="affiche ou cache la grille du Mode Aaron (touche A) : cachée, les appareils et les scopes ont plus de place">Grille</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
   <button class="plain" id="visuBtn" title="oscilloscope, spectre et spectrogramme du son du FM-1, sous les appareils">Scopes</button>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
@@ -956,7 +957,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft") setOct(S.oct - 1);
   else if (e.key === "ArrowRight") setOct(S.oct + 1);
   else if (e.key === "Escape") panic();
-  else if (e.key === "a" || e.key === "A") setAaron(!A.on);
+  else if (e.key === "a" || e.key === "A") setGrille(!A.grille);
   else if (e.key === "Delete" && A.on) { if (A.sel) effacerSelection(); else aaronClear(); }
   else if (e.key === " " && A.on) { e.preventDefault(); lecture(!A.play); }
 });
@@ -969,7 +970,7 @@ addEventListener("beforeunload", panic);
 const MAXP = 64;
 const videP = () => Array.from({ length: MAXP }, () => []);
 const okP = (g) => Array.isArray(g) && g.length === MAXP && g.every(Array.isArray);
-const A = { on: false, play: false, bpm: saved.aBpm || 100, len: [16, 32, 64].includes(saved.qLen) ? saved.qLen : 16, rec: false,
+const A = { on: true, grille: localStorage.getItem("fm1grille") !== "0", play: false, bpm: saved.aBpm || 100, len: [16, 32, 64].includes(saved.qLen) ? saved.qLen : 16, rec: false,
             pos: 0, cur: -1, stepAt: 0, ticks: 0, lastClock: 0, clockIv: 0, nextTime: 0,
             sounding: new Map(), enCours: new Map(), skip: new Set(),
             mode: saved.qMode === "pas" ? "pas" : "direct", curseur: 0, tenues: new Set(), batT: 0,
@@ -1364,9 +1365,11 @@ function renderA() {
   document.querySelectorAll("#aVue button").forEach((b) => b.classList.toggle("on", b.dataset.v === A.vue));
   $("aRec").classList.toggle("on", A.rec); $("aBpm").value = A.bpm;
   $("aPlay").textContent = A.play ? "⏸" : "▶"; $("aPlay").classList.toggle("on", A.play);
-  $("aaronBtn").classList.toggle("on", A.on); document.body.classList.toggle("aaron", A.on);
+  $("aaronBtn").classList.toggle("on", A.grille); document.body.classList.toggle("aaron", true); document.body.classList.toggle("sansGrille", !A.grille);
   renderGrille(); saveA();
 }
+/* the Mode Aaron is always on (the old "normal" mode was the same without the grid): only the grid is shown or hidden */
+function setGrille(on) { A.grille = on; localStorage.setItem("fm1grille", on ? "1" : "0"); renderA(); drawAll(); }
 function setAaron(on) { if (!on) { aaronSilence(); A.play = false; } A.on = on; if (on) { panic(); A.pos = 0; A.cur = -1; } renderA(); log(on ? "Mode Aaron : ▶ pour lancer la boucle, « ● Enr. » pour enregistrer" : "Mode Aaron coupé"); }
 /* transport: play / pause keeps the position, stop goes back to the start */
 function lecture(on) {
@@ -1401,7 +1404,7 @@ $("aSaut").onclick =() => { if (A.mode === "pas") { avancer(); log(`Pas à pas :
 $("aRec").onclick = () => { A.rec = !A.rec; renderA(); log(A.rec ? "Enregistrement : ce que tu joues s'ajoute à la grille" : "Enregistrement arrêté"); };
 $("aBpm").onchange = () => { A.bpm = Math.max(40, Math.min(240, +$("aBpm").value || 100)); renderA(); };
 $("aClear").onclick = () => { for (const ch of [0, 1, 2]) P[ch] = videP(); D.grid = D.lanes.map(() => Array(MAXP).fill(false)); renderGrille(); save(); log("Grille effacée"); };
-$("aaronBtn").onclick = () => setAaron(!A.on);
+$("aaronBtn").onclick = () => setGrille(!A.grille);
 
 /* reload by itself when index.html changes on disk (served by http.server, which sends Last-Modified) */
 let version = null;
