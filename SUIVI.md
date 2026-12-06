@@ -34,5 +34,6 @@
 - Sampleur ajouté dans la page (bouton « Sampleur ») : 8 pads, ● enregistre / arrête, pad = jouer, ✕ = effacer, entrée Felucca choisie seule, samples gardés (IndexedDB). Testé avec une fausse entrée audio, pas encore sur la tablette.
 
 ## Prochaine étape
+- Écran du FM-1 sur la tablette : pas de copie exacte possible (le protocole SysEx de SLOOP n'a aucune commande d'écran). Faisable : un écran dessiné par la page avec WATCH/CHANGED + DESC (réglage touché et valeur) et LIVE op 0 (~8/s : lecture, tempo, sections, mutes/solos, pas et niveau par piste). Attention : une seule requête SysEx à la fois, la page en envoie déjà pour les sections. En attente du choix de Jonathan.
 - Sampleur sur la tablette : « Speakerphone » = le FM-1 tant qu'il est branché. Vérifier sur la tablette : « Gain auto » coupé, sampler le FM-1. Micro avec le FM-1 branché : pas possible dans Chrome ; pistes non testées : couper l'audio USB du FM-1 (SLOOP), micro Bluetooth, Koala Sampler. Ensuite : le caler sur la grille du Mode Aaron ?
 - Plus rien de bloquant. Idées : Suppr sans clavier, mise en page tablette, veille de l'écran (Wake Lock).
