@@ -14,7 +14,7 @@ Une page web qui transforme un **M-VAVE FM-1** sous firmware **[SLOOP](https://g
 - **Sections au pad** : sur le SMC-PAD, un appui sur Section A à D la joue (à la mesure suivante), et un appui maintenu y range la boucle en cours, même pendant la lecture.
 - **Mode Aaron** : un enregistreur en grille (16, 32 ou 64 pas, 3 pistes et une batterie), en direct ou pas à pas, avec copier-coller. Il suit le tempo, et chaque section garde sa propre grille.
 - **Potards du SMC-PAD** : la banque 1 règle le son de la piste jouée (filtre, résonance, réverb, écho, enveloppe, volume) ; la banque 2 est un petit mixeur (volume et réverb de chaque piste).
-- **Sampleur** : 8 pads qui enregistrent le son du FM-1 (il arrive par l'USB comme une entrée audio, « Felucca ») et le rejouent sur la sortie son de l'appareil. Silence coupé au début et à la fin, samples gardés dans le navigateur ; les pads se jouent au doigt ou, via « Apprendre MIDI », depuis le SMC-PAD ou le MPK.
+- **Sampleur** : 8 pads qui enregistrent le son du FM-1 (il arrive par l'USB comme une entrée audio, « Felucca ») et le rejouent sur la sortie son de l'appareil. Silence coupé au début et à la fin, samples gardés dans le navigateur ; les pads se jouent au doigt ou, via « Apprendre MIDI », depuis le SMC-PAD ou le MPK. Le bouton **→FM** sous un pad envoie le sample dans un emplacement du FM-1 (USR1 à USR4, ~7 s, protocole SysEx de SLOOP) : il se joue alors depuis le FM-1 (piste en moteur SAMPLE), par sa sortie.
 - **Apprendre MIDI** : n'importe quel bouton ou pad d'un contrôleur peut appuyer sur un bouton de la page.
 - **Écrans du son** (`ecrans.html`, `spectre.html`) : oscilloscope, enveloppe, spectre et spectrogramme du son du FM-1. `fond.html` est un fond d'écran animé qui réagit au son.
 

@@ -127,6 +127,8 @@
   #sPads .actions { display:flex; gap:4px; }
   #sPads .actions button { flex:1; background:#1e242c; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px 0; font:inherit; font-size:12px; cursor:pointer; touch-action:manipulation; }
   #sPads .actions button.enr { color:#e05252; }
+  #sPads .actions button.fm { color:#7dffb0; font-size:11px; }
+  #sPads .actions button.fm.on { background:#2fae6a; color:#111; }
   #sPads .actions button.enr.on { background:#e05252; color:#fff; border-color:#e05252; animation:clignote2 .8s steps(2) infinite; }
   @keyframes clignote2 { 50% { opacity:.6; } }
   button#sAgc.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
@@ -1244,7 +1246,7 @@ function renderS() {
   const box = $("sPads");
   if (!box.children.length) for (let k = 0; k < NB_S; k++) {
     const d = document.createElement("div"); d.className = "slot";
-    d.innerHTML = `<button class="spad" data-v="${k + 1}"></button><span class="actions"><button class="enr" data-v="r${k + 1}" title="enregistrer sur le pad ${k + 1} (un 2e appui arrête)">●</button><button data-v="x${k + 1}" title="effacer le pad ${k + 1}">✕</button></span>`;
+    d.innerHTML = `<button class="spad" data-v="${k + 1}"></button><span class="actions"><button class="enr" data-v="r${k + 1}" title="enregistrer sur le pad ${k + 1} (un 2e appui arrête)">●</button><button data-v="x${k + 1}" title="effacer le pad ${k + 1}">✕</button><button class="fm" data-v="f${k + 1}" title="envoyer ce sample dans un emplacement du FM-1 (USR1 à USR4)">→FM</button></span>`;
     box.append(d);
   }
   box.querySelectorAll(".spad").forEach((b, k) => {
@@ -1379,6 +1381,99 @@ function sEffacer(k) {
   if (!SM.bufs[k] || !confirm(`Effacer le pad ${k + 1} ?`)) return;
   SM.bufs[k] = null; renderS(); idbEcrire(k, undefined).catch(() => {}); log(`Pad ${k + 1} effacé`);
 }
+/* ================= a pad sent into a user sample slot of the FM-1 (USR1..USR4), so it plays from the FM-1 itself (its
+   output, its sequencer), whatever the tablet does with its own sound. Slot format and commands: SLOOP's
+   web/EDITOR_PROTOCOL.md, « User sample slot » and SMP_BEGIN / SMP_WRITE / SMP_END / SMP_INFO (11, 12, 13, 15).
+   One zone: mono, 22050 Hz, IMA ADPCM 4 bit, root C4, whole keyboard, one-shot. ================= */
+const USR = { rate: 22050, dataOff: 512, taille: 0x14000, entete: 32 + 16 * 28, envoi: false, dernier: +(sSaved.usr || 1) };
+function versMono22k(buf) {                                                    /* AudioBuffer -> mono floats at 22050 Hz */
+  const n = buf.length, x = new Float32Array(n);
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / buf.numberOfChannels; }
+  const r = buf.sampleRate / USR.rate; if (Math.abs(r - 1) < 1e-6) return x;
+  const k = Math.max(1, Math.round(r)), lisse = new Float32Array(n);            /* moving average over the ratio, then linear */
+  let acc = 0; for (let i = 0; i < n; i++) { acc += x[i]; if (i >= k) acc -= x[i - k]; lisse[i] = acc / Math.min(k, i + 1); }
+  const m = Math.floor((n - 1) / r), out = new Float32Array(m);
+  for (let j = 0; j < m; j++) { const p = j * r, i = Math.floor(p), f = p - i; out[j] = lisse[i] * (1 - f) + lisse[Math.min(n - 1, i + 1)] * f; }
+  return out;
+}
+function imaAdpcm(pcm) {                                                       /* Int16Array -> 4-bit IMA ADPCM, low nibble first, from 0 / 0 */
+  const out = new Uint8Array((pcm.length + 1) >> 1), adj = [-1, -1, -1, -1, 2, 4, 6, 8];
+  let pred = 0, idx = 0;
+  for (let n = 0; n < pcm.length; n++) {
+    const pas = PAS[idx]; let diff = pcm[n] - pred, code = 0;
+    if (diff < 0) { code = 8; diff = -diff; }
+    let delta = pas >> 3;
+    if (diff >= pas) { code |= 4; diff -= pas; delta += pas; }
+    if (diff >= pas >> 1) { code |= 2; diff -= pas >> 1; delta += pas >> 1; }
+    if (diff >= pas >> 2) { code |= 1; delta += pas >> 2; }
+    pred = Math.max(-32768, Math.min(32767, code & 8 ? pred - delta : pred + delta));
+    idx = Math.max(0, Math.min(88, idx + adj[code & 7]));
+    out[n >> 1] |= n & 1 ? code << 4 : code;
+  }
+  return out;
+}
+const PAS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
+  130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282,
+  1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493,
+  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];               /* the standard IMA step table */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let j = 0; j < 8; j++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (const x of b) c = CRC_T[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function pack7(b) {                                                            /* groups of 7 bytes, each after a byte of their top bits */
+  const out = [];
+  for (let i = 0; i < b.length; i += 7) {
+    const g = b.slice(i, i + 7); let hauts = 0;
+    g.forEach((x, j) => { hauts |= ((x >> 7) & 1) << j; });
+    out.push(hauts, ...Array.from(g, (x) => x & 0x7F));
+  }
+  return out;
+}
+function slotFm1(buf, nom) {                                                   /* -> { entete (480 bytes), donnees (ADPCM), duree } */
+  let x = versMono22k(buf);
+  const max = (USR.taille - USR.dataOff) * 2; if (x.length > max) x = x.subarray(0, max);   /* ~7.4 s: the rest is cut */
+  let crete = 1e-9; for (const v of x) crete = Math.max(crete, Math.abs(v));
+  const pcm = Int16Array.from(x, (v) => Math.max(-32768, Math.min(32767, Math.trunc(v / crete * 30000))));
+  const donnees = imaAdpcm(pcm), e = new DataView(new ArrayBuffer(USR.entete)), u8 = new Uint8Array(e.buffer);
+  e.setUint32(0, 0x504D5346, true); e.setUint16(4, 1, true); e.setUint8(6, 1);                       /* "FSMP", version 1, 1 zone */
+  [...nom.toUpperCase().replace(/[^\x20-\x7E]/g, "").slice(0, 8)].forEach((ch, i) => e.setUint8(8 + i, ch.charCodeAt(0)));
+  e.setUint32(16, donnees.length, true); e.setUint32(20, crc32(donnees), true);
+  const z = 32;                                                                /* zone 0: off, n, loop start, loop end, rate, root x16, pred, idx, lo, hi, looped */
+  e.setUint32(z, 0, true); e.setUint32(z + 4, pcm.length, true); e.setUint32(z + 8, 0, true); e.setUint32(z + 12, pcm.length - 1, true);
+  e.setUint32(z + 16, Math.round(USR.rate / 44100 * 65536), true); e.setInt16(z + 20, 60 * 16, true); e.setInt16(z + 22, 0, true);
+  e.setUint8(z + 24, 0); e.setUint8(z + 25, 0); e.setUint8(z + 26, 127); e.setUint8(z + 27, 0);
+  return { entete: u8, donnees, duree: pcm.length / USR.rate };
+}
+async function versFm1(k) {
+  const buf = SM.bufs[k], b = $("sPads").querySelector(`[data-v="f${k + 1}"]`);
+  if (!buf) { log(`Pad ${k + 1} vide : rien à envoyer`); return; }
+  if (USR.envoi) { log("Un envoi vers le FM-1 est déjà en cours"); return; }
+  if (!SX.ok || !fmOut()) { log(`FM-1 injoignable${SX.ok ? "" : " (SysEx refusé dans Chrome)"} : rien envoyé`); return; }
+  const rep = prompt(`Envoyer le pad ${k + 1} dans quel emplacement du FM-1 ?\n1, 2, 3 ou 4 (USR1 à USR4).\nCe qu'il contient sera remplacé.`, String(USR.dernier));
+  if (rep === null) return;
+  const n = parseInt(rep, 10); if (!(n >= 1 && n <= 4)) { log("Emplacement : 1, 2, 3 ou 4"); return; }
+  USR.dernier = n; localStorage.setItem("fm1sampleur", JSON.stringify({ ...JSON.parse(localStorage.getItem("fm1sampleur") || "{}"), usr: n }));
+  const slot = n - 1, s = slotFm1(buf, "PAD" + (k + 1));
+  USR.envoi = true; b.classList.add("on");
+  const fin = (t) => { USR.envoi = false; b.classList.remove("on"); b.textContent = "→FM"; log(t); };
+  try {
+    let info = null; for (let i = 0; i < 3 && !info; i++) info = await sx(15, [], 1500);                /* the first frame can be lost */
+    if (!info) return fin("Le FM-1 ne répond pas (SLOOP à jour ? éditeur web SLOOP fermé ?)");
+    if (slot >= info[0]) return fin(`Ce FM-1 n'a que ${info[0]} emplacements (USR4 : SLOOP 2.4 et plus)`);
+    const deb = await sx(11, [slot], 3000);
+    if (!deb || deb[1]) return fin(`USR${n} : le FM-1 refuse de commencer (${deb ? "code " + deb[1] + ", arrête la lecture et réessaie" : "pas de réponse"})`);
+    const d = s.donnees;
+    for (let off = 0; off < d.length; off += 256) {
+      const a = USR.dataOff + off;
+      const r = await sx(12, [slot, a & 0x7F, (a >> 7) & 0x7F, (a >> 14) & 0x7F, ...pack7(d.subarray(off, off + 256))], 3000);
+      if (!r || r[4]) return fin(`USR${n} : écriture refusée à ${a} (${r ? "code " + r[4] : "pas de réponse"}) ; l'emplacement est vide, réessaie`);
+      const pc = Math.round(Math.min(100, (off + 256) / d.length * 100)); b.textContent = pc + "%";
+      if (off % 2560 === 0) log(`Envoi du pad ${k + 1} dans USR${n} : ${pc} %`);
+    }
+    const f = await sx(13, [slot, ...pack7(s.entete)], 5000);
+    const raisons = { 1: "taille", 2: "en-tête", 3: "contrôle des données", 4: "mémoire", 5: "zones" };
+    if (!f || f[1]) return fin(`USR${n} : fin refusée (${f ? raisons[f[1]] || "code " + f[1] : "pas de réponse"})`);
+    fin(`Pad ${k + 1} dans USR${n} (${s.duree.toFixed(1)} s) : sur le FM-1, une piste en moteur SAMPLE avec SET = USR${n} le joue au clavier (do4 = hauteur d'origine)`);
+  } catch (e) { fin("Envoi vers le FM-1 interrompu : " + e.message); }
+}
 /* a finger or the mouse plays on pointerdown (no wait); a click made by a learned MIDI control (detail 0) plays too */
 $("sPads").addEventListener("pointerdown", (e) => {
   const b = e.target.closest(".spad"); if (!b || ML.on) return;
@@ -1389,6 +1484,7 @@ $("sPads").addEventListener("click", (e) => {
   const v = b.dataset.v;
   if (v[0] === "r") sEnregistrer(+v.slice(1) - 1);
   else if (v[0] === "x") sEffacer(+v.slice(1) - 1);
+  else if (v[0] === "f") versFm1(+v.slice(1) - 1);
   else if (e.detail === 0) sJouer(+v - 1);
 });
 $("sSrc").onchange = () => sEntree($("sSrc").value).then(() => { SM.err = ""; }).then(() => log(`Sampleur : entrée « ${$("sSrc").selectedOptions[0].text} » · ${sEtat()}`)).catch((e) => { SM.err = e.name + " : " + e.message; log("Sampleur : " + e.message); });
