@@ -155,6 +155,60 @@
   button#sampBtn.on { background:#6fb3ff; color:#111; border-color:#6fb3ff; font-weight:700; }
   body.apprend #sampleur button { outline:1px dashed #2f7de1; outline-offset:1px; }
   kbd { background:#0f1318; border:1px solid var(--line); border-radius:4px; padding:0 4px; font-size:11px; }
+
+  /* ===== look: depth, light and shimmering colours (no size changes: only backgrounds, shadows, colours, transforms) ===== */
+  @keyframes chatoie { 0% { background-position:0% 50%; } 100% { background-position:200% 50%; } }
+  @keyframes aurore { 0% { transform:translate(0,0) rotate(0deg) scale(1); } 50% { transform:translate(-4%,3%) rotate(8deg) scale(1.08); } 100% { transform:translate(0,0) rotate(0deg) scale(1); } }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 2px #fff, 0 0 10px 2px rgba(255,255,255,.55); } 50% { box-shadow:0 0 0 2px #fff, 0 0 18px 5px rgba(140,200,255,.8); } }
+  @keyframes eclair { from { filter:brightness(1.9) saturate(1.4); } to { filter:none; } }
+  :root { --irise:linear-gradient(90deg, #ffcf4a, #ff6fa8, #b07bff, #4fc3ff, #46e0a0, #ffcf4a); }
+  body { background:radial-gradient(1200px 700px at 10% -10%, #1d2340 0%, transparent 60%), radial-gradient(900px 600px at 110% 10%, #2a1534 0%, transparent 55%), #0a0c12; }
+  body::before { content:""; position:fixed; inset:-20%; z-index:-1; pointer-events:none; opacity:.55;
+    background:radial-gradient(40% 30% at 20% 30%, rgba(80,120,255,.18), transparent 70%), radial-gradient(35% 30% at 80% 60%, rgba(255,80,170,.14), transparent 70%), radial-gradient(30% 25% at 50% 90%, rgba(60,230,170,.10), transparent 70%);
+    animation:aurore 28s ease-in-out infinite; }
+  header { background:linear-gradient(180deg, rgba(34,40,54,.92), rgba(20,24,33,.92)); box-shadow:0 6px 18px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); position:relative; z-index:3; }
+  header::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; background:var(--irise); background-size:200% 100%; animation:chatoie 8s linear infinite; opacity:.8; }
+  h1 { background:var(--irise); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:chatoie 10s linear infinite; }
+  h1 small { -webkit-text-fill-color:var(--dim); }
+  #aaron .titre, #sampleur .titre { background:var(--irise); background-size:200% 100%; -webkit-background-clip:text; background-clip:text; color:transparent; animation:chatoie 10s linear infinite; }
+  /* 3D buttons: lit from above, they sink when pressed */
+  button.plain, .seg, select { box-shadow:0 2px 0 rgba(0,0,0,.55), 0 4px 10px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.08); }
+  button.plain { background:linear-gradient(180deg, #2a313c, #1b2028); transition:transform .06s, box-shadow .06s, filter .15s; }
+  button.plain:hover { background:linear-gradient(180deg, #333b48, #212732); filter:brightness(1.08); }
+  button.plain:active, .seg button:active { transform:translateY(2px); }
+  button.plain:active { box-shadow:0 0 0 rgba(0,0,0,.55), inset 0 2px 6px rgba(0,0,0,.5); }
+  .seg { background:linear-gradient(180deg, #232934, #171b22); }
+  .seg button { transition:background .2s, color .2s; }
+  .seg button.on { background:linear-gradient(90deg, #ffcf4a, #ff9a3c, #ff6fa8, #ffcf4a); background-size:200% 100%; animation:chatoie 6s linear infinite; color:#1a1206; text-shadow:0 1px 0 rgba(255,255,255,.35); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.2); }
+  button#aaronBtn.on, button#sampBtn.on { background:linear-gradient(90deg, #ffcf4a, #ff6fa8, #b07bff, #ffcf4a); background-size:200% 100%; animation:chatoie 6s linear infinite; color:#160d1c; border-color:transparent; }
+  #aaron { background:linear-gradient(180deg, rgba(40,30,10,.85), rgba(22,17,7,.85)); box-shadow:inset 0 1px 0 rgba(255,220,140,.08), 0 6px 16px rgba(0,0,0,.35); }
+  #sampleur { background:linear-gradient(180deg, rgba(16,30,50,.88), rgba(10,18,30,.88)); box-shadow:inset 0 1px 0 rgba(140,200,255,.08), 0 6px 16px rgba(0,0,0,.35); }
+  #aaron .bloc { box-shadow:0 4px 14px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+  #aaron .bloc.lecture { background:linear-gradient(180deg, #143022, #0c1a12); }
+  #aaron .bloc.modifier { background:linear-gradient(180deg, #13233a, #0b1524); }
+  #aaron .bloc.morc { background:linear-gradient(180deg, #24183a, #150e22); }
+  #aaron button#aPlay.on { background:linear-gradient(180deg, #6ff0a4, #2fae6a); box-shadow:0 0 14px rgba(80,230,150,.6), inset 0 1px 0 rgba(255,255,255,.5); }
+  #aaron button.rec.on { background:linear-gradient(180deg, #ff7a72, #c2312a); box-shadow:0 0 14px rgba(255,90,80,.7), inset 0 1px 0 rgba(255,255,255,.4); animation:eclair 1s ease-out infinite alternate; }
+  /* the score window: a deep screen, the steps carved in it, the notes lit */
+  #aFenetre { background:radial-gradient(120% 140% at 50% 0%, #1c1607, #0b0904); box-shadow:inset 0 3px 12px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,210,120,.06); }
+  #aGrille .pas { background:linear-gradient(180deg, #0a0803, #15110a); box-shadow:inset 0 2px 3px rgba(0,0,0,.7), 0 1px 0 rgba(255,220,150,.05); transition:background .12s, box-shadow .12s; }
+  #aGrille .pas.on { background:linear-gradient(180deg, #ffe58a, #f5b82e 55%, #d08a12); box-shadow:0 0 9px rgba(255,190,60,.65), inset 0 1px 0 rgba(255,255,255,.7), inset 0 -2px 0 rgba(0,0,0,.2); }
+  #aGrille .pas.bat.on { background:linear-gradient(180deg, #ff9ab4, #e2375f 55%, #a81d43); box-shadow:0 0 9px rgba(255,70,120,.65), inset 0 1px 0 rgba(255,255,255,.6), inset 0 -2px 0 rgba(0,0,0,.2); }
+  #aGrille .pas.cur { outline:none; animation:pulse .5s ease-in-out infinite; filter:brightness(1.35); }
+  #aGrille .lane { background:linear-gradient(90deg, #1b212b, #12161d); box-shadow:2px 0 8px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.05); }
+  #aGrille .lane.sel { box-shadow:0 0 10px rgba(245,184,46,.45), 2px 0 8px rgba(0,0,0,.6); }
+  #aGrille .lane.bat { background:linear-gradient(90deg, #2a1520, #160c12); }
+  /* device cards: raised panels */
+  .app { background:linear-gradient(180deg, rgba(30,36,46,.9), rgba(18,22,29,.9)); box-shadow:0 10px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.06); }
+  .app svg { filter:drop-shadow(0 8px 14px rgba(0,0,0,.55)); }
+  .hit { filter:drop-shadow(0 0 6px rgba(255,200,80,.9)); }
+  /* sampler pads: glossy, they flash when played */
+  #sPads .spad { background:linear-gradient(180deg, #16253a, #0c1522); box-shadow:0 3px 0 rgba(0,0,0,.6), 0 6px 14px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.08); transition:transform .06s; }
+  #sPads .spad:active { transform:translateY(3px); box-shadow:inset 0 2px 6px rgba(0,0,0,.6); }
+  #sPads .spad.plein { background:linear-gradient(180deg, #2a5a90, #173252); box-shadow:0 3px 0 rgba(0,0,0,.6), 0 0 12px rgba(80,160,255,.35), inset 0 1px 0 rgba(255,255,255,.2); }
+  #sPads .spad.joue { background:linear-gradient(180deg, #c8e6ff, #6fb3ff); box-shadow:0 0 22px rgba(120,190,255,.9); animation:eclair .35s ease-out; }
+  #ecranPot { box-shadow:0 0 30px rgba(70,230,150,.35), 0 14px 30px rgba(0,0,0,.6); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
