@@ -48,7 +48,12 @@
   #aaron button.transport { width:44px; font-size:15px; padding:5px 0; text-align:center; }   /* fixed width: ▶ / ⏸ never moves the bar */
   #aaron button#aPlay.on { background:var(--ok); border-color:var(--ok); color:#111; }
   #aaron button.rec.on { background:var(--bad); border-color:var(--bad); color:#fff; font-weight:700; }
-  #aGrille { flex:1 1 100%; display:grid; grid-template-columns:150px repeat(16, minmax(0, 1fr)); gap:3px; }
+  /* the score window: fixed size, scrolls both ways inside; the rest of the page never moves */
+  #aaron [hidden] { display:none !important; }
+  #aFenetre { flex:1 1 100%; height:clamp(150px, 30vh, 340px); overflow:auto; overscroll-behavior:contain; border:1px solid #3a3020; border-radius:8px; background:#120f06; }
+  #aGrille { display:grid; grid-template-columns:150px repeat(var(--n, 16), minmax(30px, 1fr)); gap:3px; padding:3px; min-width:min-content; }
+  #aGrille .lane { position:sticky; left:0; z-index:2; }                      /* the names stay on the left */
+  #aGrille .pas.m0 { margin-left:5px; }                                        /* a gap before each bar */
   #aGrille .lane { font:600 12px system-ui; color:var(--fg); background:#0f1318; border:1px solid var(--line); border-radius:6px; padding:0 8px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none; min-height:22px; }
   #aGrille .lane small { color:var(--dim); font:400 11px ui-monospace, Consolas, monospace; }
   #aGrille .lane.sel { border-color:var(--acc); color:var(--acc); }
@@ -81,7 +86,7 @@
   /* the devices take the height left; when the sampler and Mode Aaron leave too little (tablet), they keep
      a minimum and the page scrolls instead of hiding the bottom
      and each drawing scales to fit its box in both directions (viewBox + "meet"), so it follows the window's size */
-  #aaron { flex:none; max-height:50%; overflow-y:auto; }
+  #aaron { flex:none; }
   #appareils { flex:1 1 0; min-height:min(340px, 70vh); display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); grid-template-rows:repeat(2, minmax(0, 1fr)); gap:10px; padding:10px 12px 12px; }
   .app { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 10px 8px; display:flex; flex-direction:column; gap:6px; min-width:0; min-height:0; }
   .app .tete { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -176,7 +181,8 @@
   <span class="seg" id="aMode"><button data-v="direct" title="les notes se rangent au pas où tu les joues, pendant que la boucle tourne">En direct</button><button data-v="pas" title="chaque note (ou accord) va dans la case suivante, sans tenir compte du temps · clic droit sur un pas = y mettre le curseur">Pas à pas</button></span>
   <button class="plain" id="aSaut" title="pas à pas : laisse un pas vide et passe au suivant">Silence</button>
   <span class="grp"><span class="l">Longueur</span><span class="seg" id="aLen"><button data-v="16">16 pas</button><button data-v="32">32</button><button data-v="64">64</button></span></span>
-  <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures, la grille défile pour suivre la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
+  <span class="grp" id="aRecop" hidden><span class="l">Batterie sur les pas ajoutés ?</span><button class="plain" id="aRecopOui">Recopier</button><button class="plain" id="aRecopNon">Non</button></span>
+  <span class="grp"><span class="l">Affichage</span><span class="seg" id="aVue"><button data-v="tout" title="toutes les mesures sur une ligne par piste, la fenêtre suit la lecture (ou le curseur bleu en pas à pas)">Tout</button><button data-v="une" title="une seule mesure à l'écran, qui suit la lecture (ou le curseur bleu en pas à pas)">Une mesure</button></span></span>
   <span class="grp"><span class="l">Tempo</span><input type="number" id="aBpm" min="40" max="240" title="aussi au bouton K3 du MPK · envoyé au FM-1 comme horloge MIDI" value="100" style="width:58px;background:#0f1318;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px"></span>
   <span id="aClock"></span>
   </div>
@@ -197,7 +203,7 @@
     <input type="file" id="mFile" accept=".json,application/json" hidden></span>
   </div>
   <span class="note">touches → piste marquée ◀ MPK · pads → batterie · clic sur un pas plein = le vider · Suppr = vider la piste du MPK</span>
-  <div id="aGrille"></div>
+  <div id="aFenetre"><div id="aGrille"></div></div>
 </section>
 
 <section id="sampleur">
@@ -883,40 +889,37 @@ function renderGrille() {
   const box = $("aGrille"); box.replaceChildren();
   queueMicrotask(renderCur);                                                   /* selection + paste point on the new cells, once drawn */
   const mes = A.len / 16;
-  /* « Une mesure »: only the bar being followed (its number next to each name), else all of them */
+  /* « Une mesure »: only the bar being followed (its number next to each name), else ALL bars side by side on one row */
   const une = A.vue === "une", bars = une ? [A.barAff = barSuivie()] : [...Array(mes).keys()];
-  const numMes = (m) => une && mes > 1 ? ` ${m + 1}/${mes}` : "";
+  const pas = bars.flatMap((m) => [...Array(16).keys()].map((j) => m * 16 + j));
+  box.style.setProperty("--n", pas.length);
+  const numMes = une && mes > 1 ? ` ${bars[0] + 1}/${mes}` : "";
+  const marque = (i) => { if (!une && i % 16 === 0 && i) box.lastChild.classList.add("m0"); };
   for (const ch of [0, 1, 2]) {
-    for (const m of bars) {
-      if (m === bars[0]) etiquette(box, `${NOM_P[ch]}<small>${S.ch === ch ? "◀ MPK" : ""}${numMes(m)}</small>`, S.ch === ch ? "sel" : "",
-        () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste · appui long : sélectionner toute la ligne"), box.lastChild.dataset.l = "p" + ch;
-      else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite");
-      for (let j = 0; j < 16; j++) {
-        const i = m * 16 + j, tri = [...P[ch][i]].sort((x, y) => x[0] - y[0]);
-        cellule(box, i, tri.length ? "on" : "", "",
-          () => { P[ch][i] = []; renderGrille(); save(); }, tri.length ? tri.map((e) => nn(e[0])).join(" ") + " · clic : vider ce pas" : `pas ${i + 1}`);
-        Object.assign(box.lastChild.dataset, { t: ch, l: "p" + ch });
-      }
+    etiquette(box, `${NOM_P[ch]}<small>${S.ch === ch ? "◀ MPK" : ""}${numMes}</small>`, S.ch === ch ? "sel" : "",
+      () => { setTrack(ch); renderGrille(); }, "clic : le MPK joue et enregistre sur cette piste · appui long : sélectionner toute la ligne");
+    box.lastChild.dataset.l = "p" + ch;
+    for (const i of pas) {
+      const tri = [...P[ch][i]].sort((x, y) => x[0] - y[0]);
+      cellule(box, i, tri.length ? "on" : "", "",
+        () => { P[ch][i] = []; renderGrille(); save(); }, tri.length ? tri.map((e) => nn(e[0])).join(" ") + " · clic : vider ce pas" : `pas ${i + 1}`);
+      Object.assign(box.lastChild.dataset, { t: ch, l: "p" + ch }); marque(i);
     }
   }
   /* the drum track's title: same as Piste 1-3, click = the MPK keys play the drums */
   etiquette(box, `Batterie<small>${S.ch === PAD_CH ? "◀ MPK" : ""}</small>`, "bat titreBat" + (S.ch === PAD_CH ? " sel" : ""),
     () => { setTrack(PAD_CH); renderGrille(); }, "clic : les touches du MPK jouent et enregistrent la batterie (les pads le font toujours)");
-  for (let j = 0; j < 16; j++) box.append(document.createElement("div"));      /* empty cells: the title row keeps the grid's shape */
+  for (const i of pas) box.append(document.createElement("div"));            /* empty cells: the title row keeps the grid's shape */
   D.lanes.forEach((l, k) => {
-    for (const m of bars) {
-      if (m === bars[0]) {
-        etiquette(box, `${l.nom}<small>${D.learn === k ? "tape un pad…" : l.n}${numMes(m)} <b class="moins" title="enlever cette ligne">✕</b></small>`, "bat" + (D.learn === k ? " learn" : ""),
-          (e) => {
-            if (e.target.classList.contains("moins")) { D.lanes.splice(k, 1); D.grid.splice(k, 1); D.learn = -1; renderGrille(); save(); return; }
-            D.learn = D.learn === k ? -1 : k; renderGrille();
-          }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne · appui long : sélectionner toute la ligne");
-        box.lastChild.dataset.l = "b" + k;
-      } else etiquette(box, `<small>mesure ${m + 1}</small>`, "suite bat");      for (let j = 0; j < 16; j++) {
-        const i = m * 16 + j;
-        cellule(box, i, D.grid[k][i] ? "on bat" : "bat", "", () => { D.grid[k][i] = !D.grid[k][i]; renderGrille(); save(); }, `${l.nom}, pas ${i + 1}`);
-        Object.assign(box.lastChild.dataset, { t: PAD_CH, l: "b" + k });
-      }
+    etiquette(box, `${l.nom}<small>${D.learn === k ? "tape un pad…" : l.n}${numMes} <b class="moins" title="enlever cette ligne">✕</b></small>`, "bat" + (D.learn === k ? " learn" : ""),
+      (e) => {
+        if (e.target.classList.contains("moins")) { D.lanes.splice(k, 1); D.grid.splice(k, 1); D.learn = -1; renderGrille(); save(); return; }
+        D.learn = D.learn === k ? -1 : k; renderGrille();
+      }, "clic : changer le son de la ligne (puis tape un pad) · ✕ : enlever la ligne · appui long : sélectionner toute la ligne");
+    box.lastChild.dataset.l = "b" + k;
+    for (const i of pas) {
+      cellule(box, i, D.grid[k][i] ? "on bat" : "bat", "", () => { D.grid[k][i] = !D.grid[k][i]; renderGrille(); save(); }, `${l.nom}, pas ${i + 1}`);
+      Object.assign(box.lastChild.dataset, { t: PAD_CH, l: "b" + k }); marque(i);
     }
   });
 }
@@ -1103,13 +1106,15 @@ function renderCur() {
     c.classList.toggle("choisi", !!A.sel && c.dataset.l === A.sel.l && i >= A.sel.a && i <= A.sel.b);
   });
   const suivi = pasSuivi() % A.len + ":" + S.ch;
-  if (A.vue === "tout" && A.len > 16 && suivi !== A.dejaSuivi) {                 /* only when it moves: editing elsewhere doesn't jump */
-    A.dejaSuivi = suivi;                                        /* all bars: scroll the band so the followed step stays in sight */
-    const c = document.querySelector(`#aGrille .pas[data-i="${pasSuivi() % A.len}"][data-t="${S.ch}"]`), box = $("aaron");   /* the row of the track the MPK plays */
+  if (suivi !== A.dejaSuivi) {                                    /* only when it moves: editing elsewhere doesn't jump */
+    A.dejaSuivi = suivi;            /* camera: the window scrolls so the followed step (on the MPK's track) stays in sight */
+    const c = document.querySelector(`#aGrille .pas[data-i="${pasSuivi() % A.len}"][data-t="${S.ch}"]`), f = $("aFenetre");
     if (c) {
-      const r = c.getBoundingClientRect(), b = box.getBoundingClientRect();
-      if (r.top < b.top) box.scrollTop -= b.top - r.top + 4;
-      else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 4;
+      const r = c.getBoundingClientRect(), b = f.getBoundingClientRect(), nom = 156, marge = 3 * r.width;
+      if (r.left < b.left + nom + 4 || r.right > b.right - 4)                          /* out of sight: a page further */
+        f.scrollLeft += r.left - (b.left + nom + (r.left < b.left + nom ? b.width - nom - marge - r.width : marge));
+      if (r.top < b.top) f.scrollTop -= b.top - r.top + 4;
+      else if (r.bottom > b.bottom) f.scrollTop += r.bottom - b.bottom + 4;
     }
   }
 }
@@ -1133,7 +1138,20 @@ function lecture(on) {
 function stop() { A.play = false; aaronSilence(); A.pos = 0; A.cur = -1; A.ticks = 0; A.curseur = 0; renderA(); renderCur(); log("Stop : retour au début"); }
 $("aPlay").onclick = () => lecture(!A.play);
 $("aStop").onclick = stop;
-$("aLen").onclick = (e) => { const b = e.target.closest("button"); if (b) { A.len = +b.dataset.v; A.pos = A.pos % A.len; A.curseur %= A.len; renderA(); } };
+$("aLen").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const avant = A.len; A.len = +b.dataset.v; A.pos = A.pos % A.len; A.curseur %= A.len;
+  /* longer: offer to repeat the drums already written over the new bars (only if those are still empty) */
+  const vide = D.grid.every((g) => !g.slice(avant, A.len).some(Boolean)), plein = D.grid.some((g) => g.slice(0, avant).some(Boolean));
+  A.recop = A.len > avant && vide && plein ? avant : 0; $("aRecop").hidden = !A.recop;
+  renderA();
+};
+$("aRecopOui").onclick = () => {
+  const n = A.recop; if (!n) return;
+  for (const g of D.grid) for (let i = n; i < A.len; i++) g[i] = g[i % n];
+  A.recop = 0; $("aRecop").hidden = true; renderGrille(); save(); log(`Batterie recopiée sur les pas ${n + 1} à ${A.len}`);
+};
+$("aRecopNon").onclick = () => { A.recop = 0; $("aRecop").hidden = true; };
 $("aMode").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;
   A.mode = b.dataset.v; A.tenues.clear(); A.enCours.clear(); renderA();
