@@ -34,7 +34,7 @@
 
   #aaron { display:none; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:8px 14px; background:#1a1508; border-bottom:1px solid #4a3a12; }
   body.aaron #aaron { display:flex; }
-  /* the Mode Aaron buttons in 3 coloured groups: playing (green), editing (blue), songs (purple) */
+  /* the Aaron Style buttons in 3 coloured groups: playing (green), editing (blue), songs (purple) */
   #aaron .bloc { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; padding:5px 10px 5px 8px; border-radius:10px; border:1px solid; border-left-width:5px; }
   #aaron .bloc .btitre { font:700 11px system-ui; text-transform:uppercase; letter-spacing:.06em; margin-right:2px; }
   #aaron .bloc.lecture { background:#0f1f15; border-color:#2e7d4f; } #aaron .bloc.lecture .btitre { color:#5fd38d; }
@@ -90,7 +90,7 @@
   body.apprend button.lie { outline:2px solid #2f7de1 !important; }
   body.apprend button.cible { outline:3px solid #fff !important; animation:clignote .6s steps(2) infinite; }
   @keyframes clignote { 50% { outline-color:#2f7de1; } }
-  /* the devices take the height left; when the sampler and Mode Aaron leave too little (tablet), they keep
+  /* the devices take the height left; when the sampler and Aaron Style leave too little (tablet), they keep
      a minimum and the page scrolls instead of hiding the bottom
      and each drawing scales to fit its box in both directions (viewBox + "meet"), so it follows the window's size */
   #aaron { flex:none; }
@@ -107,7 +107,7 @@
   .ctl { transition: fill .08s; }
   .hit { fill: var(--acc) !important; }
   .hit + text, .hit ~ text.sur { fill:#111 !important; }
-  /* SMC-PAD | MPK | FM-1 on ONE row, in normal mode and in Mode Aaron */
+  /* SMC-PAD | MPK | FM-1 on ONE row, in normal mode and in Aaron Style */
   #appareils { grid-template-columns:repeat(3, minmax(0, 1fr)); grid-template-rows:minmax(0, 1fr); }
   /* knob screen: floats over the page (nothing else moves), shows what the knob just turned acts on and its value */
   #ecranPot { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); width:340px; padding:12px 16px 14px; z-index:50;
@@ -210,7 +210,7 @@
   #ecranPot { box-shadow:0 0 30px rgba(70,230,150,.35), 0 14px 30px rgba(0,0,0,.6); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
 
-  /* ===== header in coloured bars (like Mode Aaron), messages on small screens with LEDs ===== */
+  /* ===== header in coloured bars (like Aaron Style), messages on small screens with LEDs ===== */
   header { gap:6px 8px; padding:6px 10px; }
   header .bloc, #aaron .bloc { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:3px 8px 3px 6px; border-radius:10px; border:1px solid; border-left-width:5px; box-shadow:0 4px 14px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
   header .bloc .btitre { font:700 11px system-ui; text-transform:uppercase; letter-spacing:.06em; margin-right:2px; }
@@ -283,7 +283,7 @@
   <span class="grp"><span class="l">Vélocité</span><span class="seg" id="velMode"><button data-v="0">Jeu</button><button data-v="100">Fixe 100</button></span></span>
   </div>
   <div class="bloc modes"><span class="btitre">Modes</span>
-  <button class="plain" id="aaronBtn" title="affiche ou cache la grille du Mode Aaron (touche A) : cachée, les appareils et les scopes ont plus de place">Grille</button>
+  <button class="plain" id="aaronBtn" title="affiche ou cache la grille de l'Aaron Style (touche A) : cachée, les appareils et les scopes ont plus de place">Grille</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
   <button class="plain" id="visuBtn" title="oscilloscope, spectre et spectrogramme du son du FM-1, sous les appareils">Scopes</button>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
@@ -299,7 +299,7 @@
   <div class="ligne"><div class="barre"><i id="epBarre"></i></div><span class="val" id="epVal"></span></div></div>
 
 <section id="aaron">
-  <span class="titre">Mode Aaron</span>
+  <span class="titre">Aaron Style</span>
   <div class="bloc lecture"><span class="btitre">Lecture</span>
   <button class="plain transport" id="aPlay" title="lecture / pause (barre d'espace)">▶</button>
   <button class="plain transport" id="aStop" title="stop : arrête et revient au début">■</button>
@@ -385,7 +385,7 @@ let access = null, input = null, output = null;
 const watched = new Map();                      /* port id -> port, for the lights only */
 const held = new Map();
 const save = () => { localStorage.setItem("fm1clavier", JSON.stringify({ ch: S.ch, oct: S.oct, vel: S.vel, inName: S.inName, outName: S.outName, fmMode: S.fmMode, smcNom: S.smcNom, bleVoulu: S.bleVoulu,
-  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens })); annulerSuivre(); };   /* A, D: Mode Aaron + its drum row, defined further down, saved only after they exist */
+  aBpm: A.bpm, qLen: A.len, qMode: A.mode, qVue: A.vue, qPistes: P, dGrid: D.grid, dNotes: D.lanes.map((l) => l.n), midiLiens: ML.liens })); annulerSuivre(); };   /* A, D: Aaron Style + its drum row, defined further down, saved only after they exist */
 const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const nn = (n) => NAMES[n % 12] + (Math.floor(n / 12) - 1);
 const log = (t) => { $("last").textContent = t; if (document.body.classList.contains("sampleur")) $("sMsg").textContent = t; };   /* the header's line can be out of view on a tablet */
@@ -669,7 +669,7 @@ function onMsg(e) {
   lightMpk(d);
   const isPad = ch === PAD_CH;
   const outCh = isPad ? PAD_CH : S.ch;
-  if ((st === 0x90 || st === 0x80) && A.on) {                                  /* Mode Aaron: record, then sound normally below */
+  if ((st === 0x90 || st === 0x80) && A.on) {                                  /* Aaron Style: record, then sound normally below */
     if (isPad) { if (st === 0x90 && d[2] > 0) drumPad(d[1]); }
     else aaronKey(d[1] + 12 * S.oct, st === 0x90 && d[2] > 0, d[2]);
   }
@@ -863,7 +863,7 @@ async function jouerSection(k, L) {
   await toucheSave(CLE_SECTION0 + k - 1);
   log(`Section ${L} : demandée (à la mesure suivante, ou chargée à l'arrêt ; vide = rien)`); ecranSection(L, "jouée", "▶");
 }
-/* the Mode Aaron grid is played by the page, not by the FM-1: each section keeps its own copy of it (localStorage) */
+/* the Aaron Style grid is played by the page, not by the FM-1: each section keeps its own copy of it (localStorage) */
 const SECT_A = JSON.parse(localStorage.getItem("fm1sections") || "{}");
 function rangerSectionA(L) {
   SECT_A[L] = JSON.parse(JSON.stringify({ len: A.len, P, lanes: D.lanes, grid: D.grid }));
@@ -964,7 +964,7 @@ addEventListener("keydown", (e) => {
 addEventListener("beforeunload", panic);
 
 
-/* ================= Mode Aaron: a recorder in a grid. Play the MPK (keys or pads): the notes sound AND, with « ● Enr. »,
+/* ================= Aaron Style: a recorder in a grid. Play the MPK (keys or pads): the notes sound AND, with « ● Enr. »,
    they land on the nearest 1/16 step of the chosen track, ON TOP of what is already there (overdub). The loop replays them
    in time with the FM-1's MIDI clock (24 per quarter note), or the page's own tempo when the FM-1 is stopped. ================= */
 const MAXP = 64;
@@ -1019,7 +1019,7 @@ function pasVise() {
   const late = performance.now() - A.stepAt > stepMs() / 2;
   return { i: (A.cur + (late ? 1 : 0)) % A.len, late };
 }
-/* a key of the MPK while the Mode Aaron is on (it still sounds normally, see onMsg) */
+/* a key of the MPK while the Aaron Style is on (it still sounds normally, see onMsg) */
 function aaronKey(note, on, vel) {
   if (note < 0 || note > 127) return;
   if (S.ch === PAD_CH) { if (on) drumPad(note); return; }                      /* keys set to the drums: same as the pads */
@@ -1048,7 +1048,7 @@ function aaronKey(note, on, vel) {
     renderGrille(); save();
   }
 }
-/* a pad hit while the Mode Aaron is on: learn a lane's sound, or record the hit on the nearest step */
+/* a pad hit while the Aaron Style is on: learn a lane's sound, or record the hit on the nearest step */
 function drumPad(note) {
   if (D.learn >= 0) { D.lanes[D.learn].n = note; D.lanes[D.learn].nom = nomBat(note); log(`Batterie : ligne ${D.learn + 1} = ${nomBat(note)}`); D.learn = -1; renderGrille(); save(); return; }
   if (A.mode === "pas") {                                                      /* pas à pas: pads hit within 150 ms = same step */
@@ -1368,9 +1368,9 @@ function renderA() {
   $("aaronBtn").classList.toggle("on", A.grille); document.body.classList.toggle("aaron", true); document.body.classList.toggle("sansGrille", !A.grille);
   renderGrille(); saveA();
 }
-/* the Mode Aaron is always on (the old "normal" mode was the same without the grid): only the grid is shown or hidden */
+/* the Aaron Style is always on (the old "normal" mode was the same without the grid): only the grid is shown or hidden */
 function setGrille(on) { A.grille = on; localStorage.setItem("fm1grille", on ? "1" : "0"); renderA(); drawAll(); }
-function setAaron(on) { if (!on) { aaronSilence(); A.play = false; } A.on = on; if (on) { panic(); A.pos = 0; A.cur = -1; } renderA(); log(on ? "Mode Aaron : ▶ pour lancer la boucle, « ● Enr. » pour enregistrer" : "Mode Aaron coupé"); }
+function setAaron(on) { if (!on) { aaronSilence(); A.play = false; } A.on = on; if (on) { panic(); A.pos = 0; A.cur = -1; } renderA(); log(on ? "Aaron Style : ▶ pour lancer la boucle, « ● Enr. » pour enregistrer" : "Aaron Style coupé"); }
 /* transport: play / pause keeps the position, stop goes back to the start */
 function lecture(on) {
   A.play = on; A.nextTime = 0;

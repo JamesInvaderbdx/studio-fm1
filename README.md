@@ -12,7 +12,7 @@ Une page web qui transforme un **M-VAVE FM-1** sous firmware **[SLOOP](https://g
 - **Montre tout** : les trois appareils sont dessinés à l'écran, et chaque touche, pad ou potard s'allume quand on le touche. Un écran flottant affiche ce que le potard tourné règle et sa valeur.
 - **Tempo au potard** : la page envoie l'horloge MIDI au FM-1. Le potard K3 du MPK règle le tempo de 40 à 240 BPM.
 - **Sections au pad** : sur le SMC-PAD, un appui sur Section A à D la joue (à la mesure suivante), et un appui maintenu y range la boucle en cours, même pendant la lecture.
-- **Mode Aaron** (toujours là ; le bouton « Grille » la cache pour laisser de la place) : un enregistreur en grille (16, 32 ou 64 pas, 3 pistes et une batterie), en direct ou pas à pas, avec copier-coller. Il suit le tempo, et chaque section garde sa propre grille.
+- **Aaron Style** (toujours là ; le bouton « Grille » cache la grille pour laisser de la place) : un enregistreur en grille (16, 32 ou 64 pas, 3 pistes et une batterie), en direct ou pas à pas, avec copier-coller. Il suit le tempo, et chaque section garde sa propre grille.
 - **Potards du SMC-PAD** : la banque 1 règle le son de la piste jouée (filtre, résonance, réverb, écho, enveloppe, volume) ; la banque 2 est un petit mixeur (volume et réverb de chaque piste).
 - **Sampleur** : 8 pads qui enregistrent le son du FM-1 (il arrive par l'USB comme une entrée audio, « Felucca ») et le rejouent sur la sortie son de l'appareil. Silence coupé au début et à la fin, samples gardés dans le navigateur ; les pads se jouent au doigt ou, via « Apprendre MIDI », depuis le SMC-PAD ou le MPK. Le bouton **→FM** sous un pad envoie le sample dans un emplacement du FM-1 (USR1 à USR4, ~7 s, protocole SysEx de SLOOP) : il se joue alors depuis le FM-1 (piste en moteur SAMPLE), par sa sortie.
 - **Apprendre MIDI** : n'importe quel bouton ou pad d'un contrôleur peut appuyer sur un bouton de la page.
@@ -66,7 +66,7 @@ La page trouve les appareils à leur nom (`FM-1`, `Felucca` ou `SLOOP` ; `MPK` ;
 | SMC-PAD | pads 13 à 16 | piste jouée par le MPK |
 | SMC-PAD | potards, banque 1 | son de la piste : filtre, résonance, réverb, écho, attaque, decay, release, volume |
 | SMC-PAD | potards, banque 2 | volume puis réverb de chaque piste |
-| Ordinateur | A | afficher / cacher la grille du Mode Aaron |
+| Ordinateur | A | afficher / cacher la grille de l'Aaron Style |
 | Ordinateur | Échap | tout couper |
 | Ordinateur | Espace | lecture / pause de la grille |
 
@@ -101,6 +101,6 @@ MIT, voir [LICENSE](LICENSE).
 
 A browser page (Web MIDI, no install) that turns an **M-VAVE FM-1** running the **[SLOOP](https://github.com/isod89/sloop-fm1)** firmware into a small studio, played with an **Akai MPK mini mk3** and a **SMC-PAD**. All three devices plug into the computer over USB; the page routes between them and draws them on screen.
 
-Features: MPK keys and pads play the FM-1 tracks and drums; the page is the FM-1's MIDI clock (MPK knob K3 = tempo, 40 to 240 BPM); SMC-PAD pads 1 to 4 play sections A to D on tap and store the current loop on hold (SysEx, works while playing); a step grid recorder ("Mode Aaron"); SMC-PAD knobs for sound and a small mixer; MIDI learn for the page's buttons; oscilloscope, spectrum and spectrogram pages.
+Features: MPK keys and pads play the FM-1 tracks and drums; the page is the FM-1's MIDI clock (MPK knob K3 = tempo, 40 to 240 BPM); SMC-PAD pads 1 to 4 play sections A to D on tap and store the current loop on hold (SysEx, works while playing); a step grid recorder ("Aaron Style"); SMC-PAD knobs for sound and a small mixer; MIDI learn for the page's buttons; oscilloscope, spectrum and spectrogram pages.
 
 Try it online at https://jamesinvaderbdx.github.io/studio-fm1/ (Chrome or Edge, desktop or Android), or run `python -m http.server 8790` in this folder and open http://127.0.0.1:8790/ in Chrome or Edge, allowing MIDI with SysEx. On the FM-1 set GLO › SYSTEM › SYNC = USB, CLOCK OUT off, GLO › MIDI 2 › IN = NOTES, and track channels 1, 2, 3 and 10 (drums). The interface is in French.

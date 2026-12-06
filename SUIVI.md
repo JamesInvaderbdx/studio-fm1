@@ -39,6 +39,7 @@
 - Sampleur ajouté dans la page (bouton « Sampleur ») : 8 pads, ● enregistre / arrête, pad = jouer, ✕ = effacer, entrée Felucca choisie seule, samples gardés (IndexedDB). Testé avec une fausse entrée audio, pas encore sur la tablette.
 
 ## Prochaine étape
+- « Mode Aaron » renommé « Aaron Style » dans la page et le README (06/12).
 - Mode normal supprimé (06/12) : le Mode Aaron est toujours actif (le mode normal était le même sans la grille). Le bouton « Grille » (barre Modes, touche A) cache ou montre la grille ; le choix est gardé.
 - Scopes (06/12) : bouton « Scopes » (barre Modes). Sous les appareils : oscilloscope (déclenché sur le passage à zéro, traînée, couleurs irisées), spectre (48 bandes log 30 Hz–16 kHz, pics qui retombent, fréquence dominante affichée), spectrogramme qui défile (grave en bas). Même entrée audio que le sampleur (Felucca). Testé avec un son de synthèse, pas encore sur la tablette.
 - En-tête (06/12) : rangé en barres de couleur comme le Mode Aaron (Appareils cyan, Jeu or, Modes violet, Système rouge), messages sur de petits écrans verts (dernier message à droite avec une LED, octave, tempo, état du sampleur), voyants en LED lumineuses.
