@@ -1442,12 +1442,26 @@ function slotFm1(buf, nom) {                                                   /
   e.setUint8(z + 24, 0); e.setUint8(z + 25, 0); e.setUint8(z + 26, 127); e.setUint8(z + 27, 0);
   return { entete: u8, donnees, duree: pcm.length / USR.rate };
 }
+/* SMP_INFO reply -> [{ zones, nom, kio }] per slot: slots, slot KiB, then per slot zone count, name, 0, data KiB */
+function lireInfo(r) {
+  const out = []; let i = 2;
+  for (let k = 0; k < r[0] && i < r.length; k++) {
+    const nz = r[i], j = r.indexOf(0, i + 1); if (j < 0) break;
+    out.push({ zones: nz, nom: String.fromCharCode(...r.slice(i + 1, j)), kio: r[j + 1] }); i = j + 2;
+  }
+  return out;
+}
+const decrire = (e) => e && e.zones ? `« ${e.nom || "sans nom"} » (${e.kio} Kio)` : "vide";
+async function infoFm1() { let r = null; for (let i = 0; i < 3 && !r; i++) r = await sx(15, [], 1500); return r; }   /* the first frame can be lost */
 async function versFm1(k) {
   const buf = SM.bufs[k], b = $("sPads").querySelector(`[data-v="f${k + 1}"]`);
   if (!buf) { log(`Pad ${k + 1} vide : rien à envoyer`); return; }
   if (USR.envoi) { log("Un envoi vers le FM-1 est déjà en cours"); return; }
   if (!SX.ok || !fmOut()) { log(`FM-1 injoignable${SX.ok ? "" : " (SysEx refusé dans Chrome)"} : rien envoyé`); return; }
-  const rep = prompt(`Envoyer le pad ${k + 1} dans quel emplacement du FM-1 ?\n1, 2, 3 ou 4 (USR1 à USR4).\nCe qu'il contient sera remplacé.`, String(USR.dernier));
+  const info0 = await infoFm1();
+  if (!info0) { log("Le FM-1 ne répond pas (SLOOP à jour ? éditeur web SLOOP fermé ?) : rien envoyé"); return; }
+  const contenu = lireInfo(info0).map((e, i) => `USR${i + 1} : ${decrire(e)}`).join("\n");
+  const rep = prompt(`Envoyer le pad ${k + 1} dans quel emplacement du FM-1 ?\n${contenu}\n\nTape 1, 2, 3 ou 4 : ce qu'il contient sera remplacé.`, String(USR.dernier));
   if (rep === null) return;
   const n = parseInt(rep, 10); if (!(n >= 1 && n <= 4)) { log("Emplacement : 1, 2, 3 ou 4"); return; }
   USR.dernier = n; localStorage.setItem("fm1sampleur", JSON.stringify({ ...JSON.parse(localStorage.getItem("fm1sampleur") || "{}"), usr: n }));
@@ -1455,8 +1469,7 @@ async function versFm1(k) {
   USR.envoi = true; b.classList.add("on");
   const fin = (t) => { USR.envoi = false; b.classList.remove("on"); b.textContent = "→FM"; log(t); };
   try {
-    let info = null; for (let i = 0; i < 3 && !info; i++) info = await sx(15, [], 1500);                /* the first frame can be lost */
-    if (!info) return fin("Le FM-1 ne répond pas (SLOOP à jour ? éditeur web SLOOP fermé ?)");
+    const info = info0;
     if (slot >= info[0]) return fin(`Ce FM-1 n'a que ${info[0]} emplacements (USR4 : SLOOP 2.4 et plus)`);
     const deb = await sx(11, [slot], 3000);
     if (!deb || deb[1]) return fin(`USR${n} : le FM-1 refuse de commencer (${deb ? "code " + deb[1] + ", arrête la lecture et réessaie" : "pas de réponse"})`);
@@ -1471,7 +1484,10 @@ async function versFm1(k) {
     const f = await sx(13, [slot, ...pack7(s.entete)], 5000);
     const raisons = { 1: "taille", 2: "en-tête", 3: "contrôle des données", 4: "mémoire", 5: "zones" };
     if (!f || f[1]) return fin(`USR${n} : fin refusée (${f ? raisons[f[1]] || "code " + f[1] : "pas de réponse"})`);
-    fin(`Pad ${k + 1} dans USR${n} (${s.duree.toFixed(1)} s) : sur le FM-1, une piste en moteur SAMPLE avec SET = USR${n} le joue au clavier (do4 = hauteur d'origine)`);
+    const apres = await infoFm1(), e = apres && lireInfo(apres)[slot];          /* ask the FM-1 what the slot holds now */
+    if (!e) return fin(`Pad ${k + 1} envoyé dans USR${n}, mais le FM-1 ne dit pas ce qu'il contient : vérifie sur le FM-1 (SAMPLE, SET = USR${n})`);
+    if (!e.zones) return fin(`USR${n} : le FM-1 a tout accepté mais dit que l'emplacement est vide. Redémarre le FM-1 et regarde de nouveau.`);
+    fin(`Pad ${k + 1} dans USR${n} ${decrire(e)}, ${s.duree.toFixed(1)} s : sur le FM-1, piste en moteur SAMPLE avec SET = USR${n} (do4 = hauteur d'origine)`);
   } catch (e) { fin("Envoi vers le FM-1 interrompu : " + e.message); }
 }
 /* a finger or the mouse plays on pointerdown (no wait); a click made by a learned MIDI control (detail 0) plays too */
