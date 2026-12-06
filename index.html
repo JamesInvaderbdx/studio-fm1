@@ -1358,9 +1358,13 @@ function sFinEnr() {
   }
   const sr = SM.ctx.sampleRate; a = Math.max(0, a - Math.round(sr * 0.005)); b = Math.min(n, b + Math.round(sr * 0.05));
   const v = { sr, ch: ch.map((d) => d.slice(a, b)) };
+  /* normalise: the loudest point brought to -1 dB (a quiet microphone comes out as loud as the FM-1), at most +40 dB */
+  let crete = 0; for (const d of v.ch) for (let i = 0; i < d.length; i++) crete = Math.max(crete, Math.abs(d[i]));
+  const gain = crete > 0 ? Math.min(0.89 / crete, 100) : 1;
+  if (gain > 1.01) for (const d of v.ch) for (let i = 0; i < d.length; i++) d[i] *= gain;
   SM.bufs[k] = versBuffer(v); renderS();
   idbEcrire(k, v).catch((e) => log("Sampleur : pas gardé dans le navigateur (" + e.message + ")"));
-  log(`Pad ${k + 1} : ${SM.bufs[k].duration.toFixed(1)} s enregistrées`);
+  log(`Pad ${k + 1} : ${SM.bufs[k].duration.toFixed(1)} s enregistrées${gain > 1.01 ? `, monté de ${(20 * Math.log10(gain)).toFixed(0)} dB` : ""}`);
 }
 function sJouer(k) {
   const buf = SM.bufs[k], b = $("sPads").querySelectorAll(".spad")[k];

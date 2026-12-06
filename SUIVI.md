@@ -3,6 +3,7 @@
 ## 2026-12-06 — Sampleur sur la tablette
 - Micro Jabra (casque Bluetooth, puis sa clé Jabra Link en USB sur adaptateur) : n'apparaît pas dans Chrome, toujours « Par défaut » et « Speakerphone » seulement. Le Jabra en Bluetooth prend aussi la sortie son d'Android.
 - **Réglage qui marche (FM-1 + micro sans rien débrancher)** : Jabra connecté en Bluetooth direct, SANS sa clé USB Jabra Link. Dans le sampleur, « Speakerphone » = FM-1, « Bluetooth headset » = Jabra. Avec la clé branchée, toutes les entrées donnent le Jabra et le FM-1 n'est plus entendu. Micro faible : bouton « Gain auto » (à couper pour le FM-1).
+- Normalisation : chaque enregistrement est monté pour que sa crête soit à -1 dB (au plus +40 dB) ; le micro Jabra (crête vers -20 dB) sort aussi fort que le FM-1.
 - « USB audio » répondait OverconstrainedError : la page réessaie maintenant sans stéréo, et la liste des entrées se met à jour quand on branche ou débranche.
 - Cause trouvée du « silence total » : l'appel vocal avec Claude sur la tablette occupe le micro, Android ne donne que du silence à Chrome. Appel passé sur le téléphone : « Speakerphone » entend la voix. Faire les appels vocaux sur un autre appareil que la tablette quand on sample.
 - Bande Sampleur : ligne d'état (son, entrée, traitement, niveau, erreur) ajoutée, et bouton ⟳ Recharger dans l'en-tête (plein écran : ni F5 ni menu).
