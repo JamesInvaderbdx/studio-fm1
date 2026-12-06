@@ -209,25 +209,58 @@
   #sPads .spad.joue { background:linear-gradient(180deg, #c8e6ff, #6fb3ff); box-shadow:0 0 22px rgba(120,190,255,.9); animation:eclair .35s ease-out; }
   #ecranPot { box-shadow:0 0 30px rgba(70,230,150,.35), 0 14px 30px rgba(0,0,0,.6); }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+
+  /* ===== header in coloured bars (like Mode Aaron), messages on small screens with LEDs ===== */
+  header { gap:6px 8px; padding:6px 10px; }
+  header .bloc, #aaron .bloc { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; padding:3px 8px 3px 6px; border-radius:10px; border:1px solid; border-left-width:5px; box-shadow:0 4px 14px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
+  header .bloc .btitre { font:700 11px system-ui; text-transform:uppercase; letter-spacing:.06em; margin-right:2px; }
+  header .bloc.appareils { background:linear-gradient(180deg, #0f2b30, #08181b); border-color:#2a8f9a; } header .bloc.appareils .btitre { color:#5fe0ee; }
+  header .bloc.jeu { background:linear-gradient(180deg, #2e2008, #1a1204); border-color:#b8862a; } header .bloc.jeu .btitre { color:#ffc552; }
+  header .bloc.modes { background:linear-gradient(180deg, #2c1230, #190a1c); border-color:#b04fb8; } header .bloc.modes .btitre { color:#f08cf8; }
+  header .bloc.systeme { background:linear-gradient(180deg, #321211, #1c0a09); border-color:#b8433c; } header .bloc.systeme .btitre { color:#ff8f87; }
+  header .seg button, header button.plain { padding:4px 9px; font-size:13px; }
+  header select { padding:3px 5px; max-width:170px; }
+  /* small screens: green phosphor, sunk in the panel */
+  .lcd, header .ecran, #sEtat, #sMsg, #aClock { font-family:ui-monospace, Consolas, monospace; color:#9dffc6; text-shadow:0 0 6px rgba(80,255,160,.55);
+    background:linear-gradient(180deg, #06140d, #0b2016); border:1px solid #1c4a33; border-radius:5px; box-shadow:inset 0 2px 6px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.05); }
+  .lcd { display:inline-block; min-width:34px; padding:2px 6px; font-weight:700; }
+  header .ecran { margin-left:auto; flex:1 1 220px; min-width:180px; max-width:560px; display:flex; align-items:center; gap:8px; padding:4px 10px; font-size:12px; }
+  header .ecran #last { margin:0; max-width:none; color:inherit; flex:1; }
+  #aClock, #sEtat { padding:2px 8px; font-size:11.5px; }
+  #sEtat.mal { color:#ff8f87; text-shadow:0 0 6px rgba(255,80,80,.6); border-color:#5a1f1c; }
+  #sMsg { padding:3px 8px; }
+  #sMsg:empty { display:none; }
+  /* LEDs: lit dome with a glow */
+  .dot, .led { width:10px; height:10px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffb0aa, #e5534b 45%, #6a1612); box-shadow:0 0 6px rgba(229,83,75,.8), inset 0 -1px 2px rgba(0,0,0,.5); }
+  .dot.ok { background:radial-gradient(circle at 35% 30%, #c8ffd9, #46c37b 45%, #134d2b); box-shadow:0 0 7px rgba(70,220,130,.9), inset 0 -1px 2px rgba(0,0,0,.5); }
+  .dot.blink { background:radial-gradient(circle at 35% 30%, #fff1c2, #f5b82e 45%, #6a4a0a); box-shadow:0 0 8px rgba(255,190,60,.9); }
+  .led { flex:none; display:inline-block; background:radial-gradient(circle at 35% 30%, #c8ffd9, #46c37b 45%, #134d2b); box-shadow:0 0 7px rgba(70,220,130,.9); animation:eclair 2.4s ease-in-out infinite alternate; }
 </style>
 </head>
 <body>
 <header>
   <h1>Clavier FM-1 <small>MPK mini · SMC-PAD · FM-1</small></h1>
+  <div class="bloc appareils"><span class="btitre">Appareils</span>
   <span class="grp"><span class="dot" id="dIn"></span><select id="in" title="Clavier (entrée)"></select></span>
   <span class="grp"><span class="dot" id="dOut"></span><select id="out" title="FM-1 (sortie)"></select></span>
-  <span class="grp"><span class="l">Touches du MPK →</span>
+  <span class="grp"><span class="dot" id="dBle"></span><button class="plain" id="bleBtn" title="relie le SMC-PAD en Bluetooth ; s'il se déconnecte, la page le rebranche toute seule">SMC-PAD Bluetooth</button></span>
+  </div>
+  <div class="bloc jeu" title="clavier d'ordinateur : 1 à 4 = piste · ← → = octave"><span class="btitre">Jeu</span>
+  <span class="grp"><span class="l">MPK →</span>
     <span class="seg" id="tracks"><button data-ch="0">Piste 1</button><button data-ch="1">Piste 2</button><button data-ch="2">Piste 3</button><button data-ch="9">Batterie</button></span></span>
-  <span class="grp"><span class="l">Octave</span><button class="plain" id="octDn">−</button><span class="val" id="oct">0</span><button class="plain" id="octUp">+</button></span>
+  <span class="grp"><span class="l">Octave</span><button class="plain" id="octDn">−</button><span class="val lcd" id="oct">0</span><button class="plain" id="octUp">+</button></span>
   <span class="grp"><span class="l">Vélocité</span><span class="seg" id="velMode"><button data-v="0">Jeu</button><button data-v="100">Fixe 100</button></span></span>
-  <button class="plain warn" id="panic" title="Échap">Tout couper</button>
+  </div>
+  <div class="bloc modes"><span class="btitre">Modes</span>
   <button class="plain" id="aaronBtn" title="touche A">Mode Aaron</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
-  <span class="grp"><span class="dot" id="dBle"></span><button class="plain" id="bleBtn" title="relie le SMC-PAD en Bluetooth ; s'il se déconnecte, la page le rebranche toute seule">SMC-PAD Bluetooth</button></span>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
+  </div>
+  <div class="bloc systeme"><span class="btitre">Système</span>
+  <button class="plain warn" id="panic" title="Échap">Tout couper</button>
   <button class="plain" id="recharger" title="recharger la page (en plein écran il n'y a ni F5 ni menu de Chrome)">⟳ Recharger</button>
-  <span class="l" style="color:var(--dim);font-size:12px"><kbd>1</kbd>–<kbd>4</kbd> piste · <kbd>←</kbd><kbd>→</kbd> octave</span>
-  <span id="last"></span>
+  </div>
+  <div class="ecran" title="dernier message de la page"><span class="led"></span><span id="last"></span></div>
 </header>
 
 <div id="ecranPot"><div class="src"><span id="epSrc"></span><span id="epCc"></span></div><div class="cible" id="epCible"></div>
