@@ -335,6 +335,8 @@
 <section id="sampleur">
   <span class="titre">Sampleur</span>
   <span class="grp"><span class="l">Entrée</span><select id="sSrc" title="le son du FM-1 arrive comme une entrée audio USB (Felucca)"></select></span>
+  <button class="plain" id="sFm" title="sampler le FM-1 (entrée USB ; sur la tablette « Speakerphone ») · voyant vert = FM-1 branché"><span class="dot" id="vFm"></span> FM-1</button>
+  <button class="plain" id="sCq" title="sampler au micro du casque Jabra (Bluetooth, sans la clé USB) · voyant vert = casque vu par la page"><span class="dot" id="vCq"></span> Casque</button>
   <span id="sNiv" title="niveau de l'entrée"><i></i></span>
   <span id="sEtat" title="ce que la page reçoit : le son de la page, puis l'entrée choisie"></span>
   <button class="plain" id="sAgc" title="gain automatique : pour un micro trop faible ; laisser coupé pour le FM-1 (garde ses nuances)">Gain auto</button>
@@ -1486,8 +1488,12 @@ $("recharger").onclick = () => { panic(); location.reload(); };               /*
 const NB_S = 8, MAX_S = 20;                                                    /* pads, longest recording in seconds */
 const sSaved = JSON.parse(localStorage.getItem("fm1sampleur") || "{}");
 const SM = { on: false, ctx: null, stream: null, src: null, proc: null, sortie: null, rec: -1, morceaux: null, recLen: 0,
-             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", agc: !!sSaved.agc, charge: false };
-const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ vol: SM.vol, dev: SM.dev, agc: SM.agc }));
+             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", nom: sSaved.nom || "", agc: !!sSaved.agc, charge: false, liste: [] };
+/* the input is remembered by its name too: on Android a device that comes back (Bluetooth headset, USB) gets a new id */
+const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ ...JSON.parse(localStorage.getItem("fm1sampleur") || "{}"), vol: SM.vol, dev: SM.dev, nom: SM.nom, agc: SM.agc }));
+const ENT_CQ = [/jabra|bluetooth|headset|casque/i], ENT_FM = [/felucca|fm-1|sloop/i, /^(?!.*headset).*usb/i, /speakerphone/i];
+const sTrouve = (motifs, devs) => { for (const m of motifs) { const d = devs.find((x) => m.test(x.label)); if (d) return d; } return null; };
+const sEntrees = async () => (SM.liste = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput"));
 const idb = new Promise((ok, ko) => {
   const r = indexedDB.open("fm1sampleur", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("pads");
@@ -1531,10 +1537,10 @@ function renderS() {
   marquerLies();
 }
 async function sListe() {
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+  const devs = await sEntrees();
   const sel = $("sSrc"); sel.replaceChildren();
   for (const d of devs) sel.append(new Option(d.label || "entrée " + (sel.options.length + 1), d.deviceId));
-  const pick = devs.find((d) => d.deviceId === SM.dev) || devs.find((d) => /felucca|fm-1|sloop/i.test(d.label)) || devs.find((d) => /usb/i.test(d.label)) || devs[0];
+  const pick = devs.find((d) => d.deviceId === SM.dev) || (SM.nom && devs.find((d) => d.label === SM.nom)) || devs.find((d) => /felucca|fm-1|sloop/i.test(d.label)) || devs.find((d) => /usb/i.test(d.label)) || devs[0];
   if (pick) sel.value = pick.deviceId;
   return pick ? pick.deviceId : "";
 }
@@ -1552,14 +1558,17 @@ async function sOuvrir(dev, agc) {
     }
   }
 }
-async function sEntree(dev) {                                                  /* open the input; it is only listened to, never sent to the speakers */
-  if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());
+async function sEntree(dev, choix) {                                           /* open the input; it is only listened to, never sent to the speakers */
+  if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop());              /* stop() does not fire "ended": no false recovery */
   if (SM.src) SM.src.disconnect();
   SM.stream = await sOuvrir(dev, SM.agc);                                      /* raw sound by default; "Gain auto" for a quiet microphone */
   const t = SM.stream.getAudioTracks()[0];
   SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc); if (VI.an) SM.src.connect(VI.an);
   const id = t && t.getSettings().deviceId;
-  if (id) { SM.dev = id; sStore(); }
+  /* remember it only if picked by hand, or if it is the remembered one: a stand-in opened while the chosen input is away
+     (headset off, FM-1 unplugged) must not replace it, so the chosen one is taken back as soon as it returns */
+  if (id && (choix || !SM.nom || t.label === SM.nom)) { SM.dev = id; SM.nom = t.label || SM.nom; sStore(); }
+  if (t) t.onended = () => sReprise("l'entrée s'est coupée");
   /* Android: the microphone permission prompt can leave the page's sound paused; capturing allows restarting it */
   if (SM.ctx.state !== "running") await SM.ctx.resume().catch(() => {});
 }
@@ -1599,6 +1608,52 @@ async function sDemarrer() {
   log(`Sampleur : entrée « ${nom} »${SM.agc ? " (gain auto)" : ""} · ${sEtat()}`);
 }
 function sFermer() { if (SM.stream) SM.stream.getTracks().forEach((t) => t.stop()); SM.stream = null; }
+/* the chosen input dropped (Bluetooth headset asleep, USB unplugged, Android took it back) or came back: reopen it by its name */
+async function sReprise(pourquoi) {
+  if (SM.repr || !SM.ctx || !(SM.on || VI.on)) return;
+  SM.repr = true;
+  try {
+    if (SM.rec >= 0) sFinEnr();
+    const devs = await sEntrees();
+    const d = (SM.nom && devs.find((x) => x.label === SM.nom)) || devs.find((x) => x.deviceId === SM.dev);
+    if (!d) {
+      if (SM.attente !== SM.nom) { SM.attente = SM.nom; log(`Sampleur : ${pourquoi} ; « ${SM.nom || "entrée"} » absente, reprise dès son retour`); }
+      const t = SM.stream && SM.stream.getAudioTracks()[0];
+      if (!t || t.readyState !== "live") await sEntree("");                    /* meanwhile the default input, so the level keeps moving */
+      return;
+    }
+    SM.attente = "";
+    await sEntree(d.deviceId); await sListe(); SM.err = "";
+    log(`Sampleur : entrée « ${SM.nom} » reprise (${pourquoi}) · ${sEtat()}`);
+  } catch (e) { SM.err = e.name + " : " + e.message; }
+  finally { SM.repr = false; renderS(); }
+}
+function sAReprendre() {                                                       /* true when the open input is not the chosen one, or is dead */
+  const t = SM.stream && SM.stream.getAudioTracks()[0];
+  if (!t || t.readyState !== "live") return "entrée fermée";
+  if (SM.nom && t.label !== SM.nom && SM.liste.some((d) => d.label === SM.nom)) return "retour de « " + SM.nom + " »";
+  return "";
+}
+/* the FM-1 / Casque buttons: pick the input by its name, with the right "Gain auto" (off for the FM-1, on for the quiet headset) */
+async function sChoisir(motifs, quoi, agc) {
+  if (!SM.ctx) { log("Sampleur : ouvre d'abord le Sampleur"); return; }
+  const d = sTrouve(motifs, await sEntrees());
+  if (!d) { log(`Sampleur : ${quoi} introuvable (entrées vues : ${SM.liste.map((x) => x.label || "?").join(", ") || "aucune"})`); return; }
+  SM.agc = agc;
+  try { await sEntree(d.deviceId, true); await sListe(); SM.err = ""; SM.attente = ""; }
+  catch (e) { SM.err = e.name + " : " + e.message; }
+  renderS();
+  log(`Sampleur : ${quoi}, entrée « ${SM.nom} »${agc ? " (gain auto)" : ""} · ${sEtat()}`);
+}
+/* lights: FM-1 = its MIDI port is there; Casque = a headset input is seen; the button of the open input is lit */
+function sVoyants() {
+  const fm = !!access && [...access.outputs.values()].some((p) => p.state === "connected" && FM1.test(p.name));
+  const cq = SM.liste.some((d) => ENT_CQ[0].test(d.label));
+  $("vFm").classList.toggle("ok", fm); $("vCq").classList.toggle("ok", cq);
+  const t = SM.stream && SM.stream.getAudioTracks()[0], lab = t && t.readyState === "live" ? t.label : "";
+  const estCq = !!lab && ENT_CQ[0].test(lab);
+  $("sCq").classList.toggle("on", estCq); $("sFm").classList.toggle("on", !!lab && !estCq && ENT_FM.some((m) => m.test(lab)));
+}
 function setSampleur(on) {
   SM.on = on;
   if (on) sDemarrer().catch((e) => { SM.err = e.name + " : " + e.message; renderS(); log("Sampleur : pas d'accès au son du FM-1 (" + e.message + "), les pads déjà enregistrés jouent quand même"); });
@@ -1786,7 +1841,9 @@ $("sPads").addEventListener("click", (e) => {
   else if (v[0] === "f") versFm1(+v.slice(1) - 1);
   else if (e.detail === 0) sJouer(+v - 1);
 });
-$("sSrc").onchange = () => sEntree($("sSrc").value).then(() => { SM.err = ""; }).then(() => log(`Sampleur : entrée « ${$("sSrc").selectedOptions[0].text} » · ${sEtat()}`)).catch((e) => { SM.err = e.name + " : " + e.message; log("Sampleur : " + e.message); });
+$("sFm").onclick = () => sChoisir(ENT_FM, "FM-1", false);
+$("sCq").onclick = () => sChoisir(ENT_CQ, "casque", true);
+$("sSrc").onchange = () => sEntree($("sSrc").value, true).then(() => { SM.err = ""; }).then(() => log(`Sampleur : entrée « ${$("sSrc").selectedOptions[0].text} » · ${sEtat()}`)).catch((e) => { SM.err = e.name + " : " + e.message; log("Sampleur : " + e.message); });
 /* any touch in the Sampleur band restarts the page's sound if Android paused it (permission prompt, app switch) */
 $("sampleur").addEventListener("pointerdown", () => { if (SM.ctx && SM.ctx.state !== "running") SM.ctx.resume().then(() => log("Sampleur : " + sEtat())).catch(() => {}); });
 $("sAgc").onclick = () => {
@@ -1794,12 +1851,17 @@ $("sAgc").onclick = () => {
   const dit = () => log("Sampleur : gain auto " + (SM.agc ? "activé (micro)" : "coupé (son brut, pour le FM-1)"));
   if (SM.stream && SM.rec < 0) sEntree(SM.dev).then(dit).catch((e) => log("Sampleur : " + e.message)); else dit();   /* reopen the input with the new setting */
 };
-/* a device plugged or unplugged (USB key, Bluetooth headset): refresh the list of inputs, keep the one in use if still there */
+/* a device plugged or unplugged (USB key, Bluetooth headset): refresh the list of inputs; if the chosen one came back
+   or the open one died, reopen the chosen one */
 navigator.mediaDevices?.addEventListener?.("devicechange", () => {
-  if (!SM.on) return;
-  const avant = $("sSrc").value;
-  sListe().then(() => { if (SM.dev && [...$("sSrc").options].some((o) => o.value === SM.dev)) $("sSrc").value = SM.dev; if ($("sSrc").value !== avant) log("Sampleur : liste des entrées mise à jour"); }).catch(() => {});
+  if (!SM.on && !VI.on) return;
+  sListe().then(() => { const r = SM.ctx && !SM.repr && sAReprendre(); if (r) sReprise(r); sVoyants(); }).catch(() => {});
 });
+/* watchdog, every 3 s: devicechange is not always sent on Android (headset that falls asleep, input taken by a call) */
+setInterval(() => {
+  if (!(SM.on || VI.on) || !SM.ctx || SM.repr || /NotAllowed/.test(SM.err || "")) return;
+  sEntrees().then(() => { const r = sAReprendre(); if (r) sReprise(r); }).catch(() => {});
+}, 3000);
 $("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
 $("sampBtn").onclick = () => setSampleur(!SM.on);
 /* ================= Scopes: the FM-1's sound (the sampler's input, same choice) drawn under the devices:
@@ -1886,7 +1948,8 @@ setInterval(() => {
   if (!SM.on) return;
   const vivant = SM.blocs !== SM.blocsVus; SM.blocsVus = SM.blocs;
   const e = $("sEtat"), txt = SM.err ? "erreur · " + SM.err : sEtat() + (vivant ? "" : " · son non traité") + " · niveau " + (SM.niveau > 0 ? Math.round(20 * Math.log10(SM.niveau)) + " dB" : "aucun");
-  e.textContent = txt; e.classList.toggle("mal", !!SM.err || !vivant || !SM.ctx || SM.ctx.state !== "running" || !SM.stream);
+  e.textContent = txt + (SM.attente ? " · attend « " + SM.attente + " »" : ""); e.classList.toggle("mal", !!SM.err || !vivant || !SM.ctx || SM.ctx.state !== "running" || !SM.stream || !!SM.attente);
+  sVoyants();
 }, 500);
 (function niveau() { $("sNiv").firstChild.style.width = Math.min(100, SM.niveau * 100).toFixed(0) + "%"; requestAnimationFrame(niveau); })();
 renderS();

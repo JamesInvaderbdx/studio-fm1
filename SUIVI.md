@@ -1,5 +1,11 @@
 # Suivi — Studio FM-1
 
+## 2026-12-07 — Sampleur : l'entrée revient toute seule
+- Pas d'appli tierce sous Android : le système n'a pas de « périphérique par défaut » à restaurer, chaque appli choisit son entrée. Le correctif est dans la page.
+- Boutons « FM-1 » et « Casque » dans la bande Sampleur : choisissent l'entrée par son nom (FM-1 = Felucca / USB / « Speakerphone », Gain auto coupé ; Casque = « Bluetooth headset » / Jabra, Gain auto activé). Voyant vert sur FM-1 = son port MIDI est là ; sur Casque = la page voit le micro du casque. Le bouton de l'entrée ouverte est allumé.
+- L'entrée choisie est gardée par son nom (Android change son identifiant quand le casque ou le FM-1 revient). Si elle disparaît, la page prend « Par défaut » en attendant, la ligne d'état dit « attend « … » », et elle reprend l'entrée choisie dès son retour : au signal de branchement ou, à défaut, par un contrôle toutes les 3 s. Un enregistrement en cours est arrêté proprement si l'entrée tombe.
+- Testé dans le navigateur du PC avec des appareils simulés (casque qui part, revient avec un nouvel identifiant, avec et sans signal de branchement ; passage FM-1 / Casque). Pas encore sur la tablette.
+
 ## 2026-12-06 — Sampleur sur la tablette
 - Micro Jabra (casque Bluetooth, puis sa clé Jabra Link en USB sur adaptateur) : n'apparaît pas dans Chrome, toujours « Par défaut » et « Speakerphone » seulement. Le Jabra en Bluetooth prend aussi la sortie son d'Android.
 - **Réglage qui marche (FM-1 + micro sans rien débrancher)** : Jabra connecté en Bluetooth direct, SANS sa clé USB Jabra Link. Dans le sampleur, « Speakerphone » = FM-1, « Bluetooth headset » = Jabra. Avec la clé branchée, toutes les entrées donnent le Jabra et le FM-1 n'est plus entendu. Micro faible : bouton « Gain auto » (à couper pour le FM-1).
