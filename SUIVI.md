@@ -1,5 +1,14 @@
 # Suivi — Studio FM-1
 
+## 2026-12-09 — Bande « Rock » : sons saturés et batterie double pédale
+- Bouton « Rock » (barre Modes) : ouvre une bande sous la grille.
+- 14 sons pour le FM-1, moteur ANALOG + INSERT du FM-1 (SOFT / HARD / FUZZ / FOLD) : guitares DISTO RIFF, CRUNCH, FUZZ GUITAR, METAL CHUG, POWER STAB, GATE RIFF (haché 1/16, électro-rock), INDUS SYNTH, LEAD SOLO, WAH LEAD, SCREAM LEAD ; basses HEAVY BASS, FUZZ BASS, GROWL BASS, PICK BASS (mono, transposées de −24).
+- « Installer les 14 sons dans le FM-1 » : écrits dans les presets utilisateur (SLOOP UP_PUT, cmd 18), dans les emplacements libres U01-U32 ou dans celui qui porte déjà le même nom ; les autres presets ne sont jamais touchés. Lecture arrêtée obligatoire (le FM-1 refuse sinon, la page le dit). Il faut SLOOP 2.6 ou plus (sinon rien n'est écrit).
+- Clic sur un son : l'installe si besoin, le charge sur la piste du MPK (piste 1 si c'est la batterie) et, pour les guitares, met CHORD = POWER (une touche = accord de quinte ; SEL → CHORD pour couper). Un preset chargé ne règle jamais CHORD lui-même, d'où ce réglage par la page.
+- Sur le FM-1 : les sons sont dans SAVE → PRESETS après les sons d'usine (ou SAVE → USER).
+- 7 rythmes de batterie pour la grille : Double pédale, Galop, Double au 4e temps, Thrash, Blast beat, Rock simple, Électro-rock. Remplacent la batterie de la grille sur toute sa longueur (16/32/64) ; ↶ Annuler ramène l'ancienne. Ajoutent une ligne Crash (49) si besoin.
+- Testé dans le navigateur du PC contre un FM-1 simulé (écriture, emplacements gardés, refus pendant la lecture, chargement, rythmes, Annuler). Pas encore sur le vrai FM-1 : les réglages des sons sont à ajuster à l'oreille.
+
 ## 2026-12-07 — Sampleur : l'entrée revient toute seule
 - Pas d'appli tierce sous Android : le système n'a pas de « périphérique par défaut » à restaurer, chaque appli choisit son entrée. Le correctif est dans la page.
 - Boutons « FM-1 » et « Casque » dans la bande Sampleur : choisissent l'entrée par son nom (FM-1 = Felucca / USB / « Speakerphone », Gain auto coupé ; Casque = « Bluetooth headset » / Jabra, Gain auto activé). Voyant vert sur FM-1 = son port MIDI est là ; sur Casque = la page voit le micro du casque. Le bouton de l'entrée ouverte est allumé.

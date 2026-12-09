@@ -16,6 +16,7 @@ Une page web qui transforme un **M-VAVE FM-1** sous firmware **[SLOOP](https://g
 - **Potards du SMC-PAD** : la banque 1 règle le son de la piste jouée (filtre, résonance, réverb, écho, enveloppe, volume) ; la banque 2 est un petit mixeur (volume et réverb de chaque piste).
 - **Sampleur** : 8 pads qui enregistrent le son du FM-1 (il arrive par l'USB comme une entrée audio, « Felucca ») et le rejouent sur la sortie son de l'appareil. Silence coupé au début et à la fin, samples gardés dans le navigateur ; les pads se jouent au doigt ou, via « Apprendre MIDI », depuis le SMC-PAD ou le MPK. Le bouton **→FM** sous un pad envoie le sample dans un emplacement du FM-1 (USR1 à USR4, ~7 s, protocole SysEx de SLOOP) : il se joue alors depuis le FM-1 (piste en moteur SAMPLE), par sa sortie.
 - **Apprendre MIDI** : n'importe quel bouton ou pad d'un contrôleur peut appuyer sur un bouton de la page.
+- **Rock** (bouton « Rock ») : 14 sons saturés (guitares, leads, grosses basses) installés d'un clic dans les presets utilisateur du FM-1 (SLOOP 2.6+, lecture arrêtée), essayés sur la piste du MPK (accords de quinte pour les guitares), et 7 rythmes de batterie rock / metal pour la grille (double pédale, galop, blast beat…).
 - **Écrans du son** (`ecrans.html`, `spectre.html`) : oscilloscope, enveloppe, spectre et spectrogramme du son du FM-1. `fond.html` est un fond d'écran animé qui réagit au son.
 
 ## Pourquoi passer par le PC
