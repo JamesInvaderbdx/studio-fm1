@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio FM-1 · perso</title><link rel="manifest" href="manifest-perso.json"></head>
+<body style="background:#0d0f12;color:#888;font:14px system-ui">
+<!-- Ma version du Studio FM-1 : la page générale (index.html) + mes ajouts (perso.js : bande Rock, Pant Hoot).
+     Rien n'est recopié : index.html est relue à chaque ouverture, perso.js est ajouté à la fin. -->
+<script>
+fetch("index.html", { cache: "no-store" }).then((r) => r.text()).then((h) => {
+  h = h.replace('href="manifest.json"', 'href="manifest-perso.json"')
+       .replace(/<title>[^<]*<\/title>/, "<title>Studio FM-1 · perso</title>")
+       .replace("</body>", '<script src="perso.js"><\/script>\n</body>');
+  document.open(); document.write(h); document.close();
+}).catch((e) => { document.body.textContent = "index.html n'a pas pu être lue : " + e.message; });
+</script>
+chargement…
+</body></html>
