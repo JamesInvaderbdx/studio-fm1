@@ -355,6 +355,7 @@
   <span id="sEtat" title="ce que la page reçoit : le son de la page, puis l'entrée choisie"></span>
   <button class="plain" id="sAgc" title="gain automatique : pour un micro trop faible ; laisser coupé pour le FM-1 (garde ses nuances)">Gain auto</button>
   <span class="grp"><span class="l">Volume</span><input type="range" id="sVol" min="0" max="1" step="0.01"></span>
+  <button class="plain" id="sPh" title="charge les 4 phases du Pant Hoot (introduction, montée, climax, descente) sur les pads 1 à 4">Pant Hoot</button>
   <span class="note">● = enregistrer (un 2e appui arrête) · pad = jouer · ✕ = effacer · « Apprendre MIDI » pour jouer les pads au SMC-PAD ou au MPK</span>
   <div id="sMsg"></div>
   <div id="sChoix"></div>
@@ -1512,7 +1513,7 @@ $("recharger").onclick = () => { panic(); location.reload(); };               /*
 const NB_S = 8, MAX_S = 20;                                                    /* pads, longest recording in seconds */
 const sSaved = JSON.parse(localStorage.getItem("fm1sampleur") || "{}");
 const SM = { on: false, ctx: null, stream: null, src: null, proc: null, sortie: null, rec: -1, morceaux: null, recLen: 0,
-             bufs: Array(NB_S).fill(null), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", nom: sSaved.nom || "", agc: !!sSaved.agc, charge: false, liste: [] };
+             bufs: Array(NB_S).fill(null), noms: Array(NB_S).fill(""), voix: Array(NB_S).fill(null), niveau: 0, vol: sSaved.vol ?? 0.8, dev: sSaved.dev || "", nom: sSaved.nom || "", agc: !!sSaved.agc, charge: false, liste: [] };
 /* the input is remembered by its name too: on Android a device that comes back (Bluetooth headset, USB) gets a new id */
 const sStore = () => localStorage.setItem("fm1sampleur", JSON.stringify({ ...JSON.parse(localStorage.getItem("fm1sampleur") || "{}"), vol: SM.vol, dev: SM.dev, nom: SM.nom, agc: SM.agc }));
 const ENT_CQ = [/jabra|bluetooth|headset|casque/i], ENT_FM = [/felucca|fm-1|sloop/i, /^(?!.*headset).*usb/i, /speakerphone/i];
@@ -1553,7 +1554,7 @@ function renderS() {
   box.querySelectorAll(".spad").forEach((b, k) => {
     const buf = SM.bufs[k];
     b.classList.toggle("plein", !!buf);
-    b.innerHTML = `${k + 1}<small>${buf ? buf.duration.toFixed(1) + " s" : "vide"}</small>`;
+    b.innerHTML = `${k + 1}<small>${buf ? (SM.noms[k] ? SM.noms[k] + " · " : "") + buf.duration.toFixed(1) + " s" : "vide"}</small>`;
   });
   box.querySelectorAll(".enr").forEach((b, k) => b.classList.toggle("on", SM.rec === k));
   $("sVol").value = SM.vol; $("sAgc").classList.toggle("on", SM.agc);
@@ -1620,7 +1621,7 @@ async function sDemarrer() {
   SM.ctx.resume().catch(() => {});                                            /* within the tap; not awaited (Android may hold it) */
   if (!SM.charge) {
     SM.charge = true;
-    try { const tout = await idbTout(); for (const k of Object.keys(tout)) if (+k < NB_S) SM.bufs[+k] = versBuffer(tout[k]); }
+    try { const tout = await idbTout(); for (const k of Object.keys(tout)) if (+k < NB_S) { SM.bufs[+k] = versBuffer(tout[k]); SM.noms[+k] = tout[k].nom || ""; } }
     catch (e) { log("Sampleur : les samples gardés n'ont pas pu être relus (" + e.message + ")"); }
   }
   renderS();
@@ -1715,7 +1716,7 @@ function sFinEnr() {
   let crete = 0; for (const d of v.ch) for (let i = 0; i < d.length; i++) crete = Math.max(crete, Math.abs(d[i]));
   const gain = crete > 0 ? Math.min(0.89 / crete, 100) : 1;
   if (gain > 1.01) for (const d of v.ch) for (let i = 0; i < d.length; i++) d[i] *= gain;
-  SM.bufs[k] = versBuffer(v); renderS();
+  SM.bufs[k] = versBuffer(v); SM.noms[k] = ""; renderS();
   idbEcrire(k, v).catch((e) => log("Sampleur : pas gardé dans le navigateur (" + e.message + ")"));
   log(`Pad ${k + 1} : ${SM.bufs[k].duration.toFixed(1)} s enregistrées${gain > 1.01 ? `, monté de ${(20 * Math.log10(gain)).toFixed(0)} dB` : ""}`);
 }
@@ -1730,8 +1731,29 @@ function sJouer(k) {
 }
 function sEffacer(k) {
   if (!SM.bufs[k] || !confirm(`Effacer le pad ${k + 1} ?`)) return;
-  SM.bufs[k] = null; renderS(); idbEcrire(k, undefined).catch(() => {}); log(`Pad ${k + 1} effacé`);
+  SM.bufs[k] = null; SM.noms[k] = ""; renderS(); idbEcrire(k, undefined).catch(() => {}); log(`Pad ${k + 1} effacé`);
 }
+/* ================= Pant Hoot: the 4 phases of a chimpanzee pant hoot (sons/pant-hoot/, mono 22050 Hz WAV) loaded on pads 1-4,
+   kept in the browser like a recording, so they play here and go to the FM-1 with « →FM » (USR1..USR4) ================= */
+const PANT_HOOT = [["1-introduction", "INTRO"], ["2-montee", "MONTEE"], ["3-climax", "CLIMAX"], ["4-descente", "DESCENTE"]];
+async function sPantHoot() {
+  if (!SM.ctx) { log("Sampleur pas encore prêt : réessaie dans un instant"); return; }
+  const pris = PANT_HOOT.map((_, k) => k).filter((k) => SM.bufs[k] && !PANT_HOOT.some((p) => p[1] === SM.noms[k]));
+  if (pris.length && !confirm(`Remplacer ${pris.map((k) => "le pad " + (k + 1)).join(", ")} par le Pant Hoot ?`)) return;
+  try {
+    for (let k = 0; k < PANT_HOOT.length; k++) {
+      const [fic, nom] = PANT_HOOT[k], rep = await fetch(`sons/pant-hoot/${fic}.wav`);
+      if (!rep.ok) throw new Error(`${fic}.wav introuvable (${rep.status})`);
+      const buf = await SM.ctx.decodeAudioData(await rep.arrayBuffer());
+      const v = { sr: buf.sampleRate, ch: [...Array(buf.numberOfChannels)].map((_, c) => buf.getChannelData(c).slice()), nom };
+      SM.bufs[k] = versBuffer(v); SM.noms[k] = nom;
+      await idbEcrire(k, v).catch(() => {});
+    }
+    renderS();
+    log("Pant Hoot sur les pads 1 à 4 : introduction, montée, climax, descente · « →FM » pour les mettre dans le FM-1");
+  } catch (e) { renderS(); log("Pant Hoot : chargement raté (" + e.message + ")"); }
+}
+$("sPh").onclick = sPantHoot;
 /* ================= a pad sent into a user sample slot of the FM-1 (USR1..USR4), so it plays from the FM-1 itself (its
    output, its sequencer), whatever the tablet does with its own sound. Slot format and commands: SLOOP's
    web/EDITOR_PROTOCOL.md, « User sample slot » and SMP_BEGIN / SMP_WRITE / SMP_END / SMP_INFO (11, 12, 13, 15).
@@ -1827,7 +1849,7 @@ async function versFm1(k) {
   const n = await choisirSlot(k, lireInfo(info0));                            /* buttons in the page: prompt() shows badly in full screen */
   if (!n) { log("Envoi vers le FM-1 annulé"); return; }
   USR.dernier = n; localStorage.setItem("fm1sampleur", JSON.stringify({ ...JSON.parse(localStorage.getItem("fm1sampleur") || "{}"), usr: n }));
-  const slot = n - 1, s = slotFm1(buf, "PAD" + (k + 1));
+  const slot = n - 1, s = slotFm1(buf, SM.noms[k] || "PAD" + (k + 1));
   USR.envoi = true; b.classList.add("on");
   const fin = (t) => { USR.envoi = false; b.classList.remove("on"); b.textContent = "→FM"; log(t); };
   try {

@@ -1,5 +1,10 @@
 # Suivi — Studio FM-1
 
+## 2026-12-13 — Pant Hoot dans le Sampleur
+- Les 4 phases du Pant Hoot (Drive, dossier « samples » : 1-introduction, 2-montee, 3-climax, 4-descente ; WAV mono 22050 Hz) sont dans `sons/pant-hoot/`.
+- Bouton « Pant Hoot » (bande Sampleur) : les charge sur les pads 1 à 4 (INTRO 7,2 s, MONTEE 6,3 s, CLIMAX 4,6 s, DESCENTE 2,3 s), demande avant d'écraser un pad déjà rempli, et les garde dans le navigateur comme un enregistrement. Le nom s'affiche sur le pad et sert de nom d'emplacement sur le FM-1 avec « →FM » (l'intro tient juste : limite ~7,4 s).
+- Testé dans le navigateur du PC (chargement, lecture, gardés au rechargement). Pas encore sur la tablette ni envoyé dans le FM-1.
+
 ## 2026-12-09 — Bande « Rock » : sons saturés et batterie double pédale
 - Bouton « Rock » (barre Modes) : ouvre une bande sous la grille.
 - 14 sons pour le FM-1, moteur ANALOG + INSERT du FM-1 (SOFT / HARD / FUZZ / FOLD) : guitares DISTO RIFF, CRUNCH, FUZZ GUITAR, METAL CHUG, POWER STAB, GATE RIFF (haché 1/16, électro-rock), INDUS SYNTH, LEAD SOLO, WAH LEAD, SCREAM LEAD ; basses HEAVY BASS, FUZZ BASS, GROWL BASS, PICK BASS (mono, transposées de −24).
