@@ -1,5 +1,12 @@
 # Suivi — Studio FM-1
 
+## 2026-12-13 — Mixeur : jouer un sample et le mixer avec le FM-1
+- Bouton « Mixeur » (barre Modes) : bande violette sous le Sampleur (l'ouvre s'il est fermé).
+- Lecteur : choix du pad, forme d'onde avec début et fin à glisser (par pad), Boucle, « Tout le sample », Hauteur ±24 demi-tons (vitesse liée), Filtre passe-bas / passe-haut / passe-bande avec fréquence (20 Hz-20 kHz) et résonance. Tout se règle pendant la lecture, barre blanche = position.
+- Mix : volumes Sample, Pads (le même que Volume du Sampleur) et FM-1 (entrée du Sampleur, Felucca). « Écouter le FM-1 ici » coupé par défaut. « Calage » (0-300 ms) retarde le sample et les pads dans le fichier pour tomber avec le FM-1.
+- « ● Enregistrer le mix » : 2e appui = arrêt et téléchargement de « Studio FM-1 - mix AAAA-MM-JJ HHhMM.wav » (stéréo 16 bits, 20 min au plus). Pas de limiteur : surveiller la barre de niveau.
+- Testé dans le navigateur du PC avec une fausse entrée audio (lecture, découpe, hauteur, filtre, fichier WAV de 2,7 s téléchargé et relu, réglages gardés). Pas encore sur la tablette ni avec le vrai FM-1 : le bon « Calage » est à trouver à l'oreille.
+
 ## 2026-12-13 — Sampleur : un fichier par pad (Parcourir)
 - Bouton 📂 (Parcourir) sous chaque pad, à côté de ●, ✕ et →FM : ouvre le sélecteur de fichiers de l'appareil et charge le son choisi sur ce pad (wav, mp3, ogg, m4a, flac… selon ce que le navigateur décode).
 - Demande avant d'écraser un pad rempli. Plus de 20 s : coupé à 20 s (la page le dit). Le nom du fichier s'affiche sur le pad et sert de nom d'emplacement avec « →FM » (8 lettres, ~7,4 s gardées dans le FM-1).
