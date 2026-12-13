@@ -1,5 +1,10 @@
 # Suivi — Studio FM-1
 
+## 2026-12-13 — Bouton « USR → piste »
+- Dans la bande Sampleur : choisir un emplacement USR1-4 puis la piste 1, 2 ou 3 ; la page règle la piste du FM-1 en moteur SAMPLE avec SET = USRn, sans les menus du FM-1 (même suite que « Play this slot on track » de l'éditeur SLOOP : TRACK 27, PRESET 8 <SAMPLE> 0 si besoin, DESC 5 sur P_E0, SET 3). Proposé aussi tout de suite après un envoi « →FM ».
+- Testé contre un FM-1 simulé (octets vérifiés : 27 2 · 8 4 0 · 5 0 63 · 3 0 63 9 64 pour USR2 sur la piste 3). Pas encore sur le vrai FM-1. Le son de la piste est remplacé (preset SAMPLE puis SET).
+- Sauvegarde : index.avant-piste-sample.html.
+
 ## 2026-12-13 — Sampleur : un fichier par pad (Parcourir)
 - Bouton 📂 (Parcourir) sous chaque pad, à côté de ●, ✕ et →FM : ouvre le sélecteur de fichiers de l'appareil et charge le son choisi sur ce pad (wav, mp3, ogg, m4a, flac… selon ce que le navigateur décode).
 - Demande avant d'écraser un pad rempli. Plus de 20 s : coupé à 20 s (la page le dit). Le nom du fichier s'affiche sur le pad et sert de nom d'emplacement avec « →FM » (8 lettres, ~7,4 s gardées dans le FM-1).

@@ -342,6 +342,7 @@
   <span id="sEtat" title="ce que la page reçoit : le son de la page, puis l'entrée choisie"></span>
   <button class="plain" id="sAgc" title="gain automatique : pour un micro trop faible ; laisser coupé pour le FM-1 (garde ses nuances)">Gain auto</button>
   <span class="grp"><span class="l">Volume</span><input type="range" id="sVol" min="0" max="1" step="0.01"></span>
+  <button class="plain" id="sPiste" title="faire jouer un emplacement USR1-4 du FM-1 par la piste 1, 2 ou 3 (moteur SAMPLE, SET = USRn), sans passer par les menus du FM-1">USR → piste</button>
   <span class="note">● = enregistrer (un 2e appui arrête) · 📂 = charger un fichier · pad = jouer · ✕ = effacer · « Apprendre MIDI » pour jouer les pads au SMC-PAD ou au MPK</span>
   <div id="sMsg"></div>
   <div id="sChoix"></div>
@@ -1850,9 +1851,57 @@ async function versFm1(k) {
     const apres = await infoFm1(), e = apres && lireInfo(apres)[slot];          /* ask the FM-1 what the slot holds now */
     if (!e) return fin(`Pad ${k + 1} envoyé dans USR${n}, mais le FM-1 ne dit pas ce qu'il contient : vérifie sur le FM-1 (SAMPLE, SET = USR${n})`);
     if (!e.zones) return fin(`USR${n} : le FM-1 a tout accepté mais dit que l'emplacement est vide. Redémarre le FM-1 et regarde de nouveau.`);
-    fin(`Pad ${k + 1} dans USR${n} ${decrire(e)}, ${s.duree.toFixed(1)} s : sur le FM-1, piste en moteur SAMPLE avec SET = USR${n} (do4 = hauteur d'origine)`);
-  } catch (e) { fin("Envoi vers le FM-1 interrompu : " + e.message); }
+    fin(`Pad ${k + 1} dans USR${n} ${decrire(e)}, ${s.duree.toFixed(1)} s`);
+  } catch (e) { return fin("Envoi vers le FM-1 interrompu : " + e.message); }
+  await usrVersPiste(n);                                                        /* then: which track plays it? */
 }
+/* « USR → piste »: what the SLOOP editor's « Play this slot on track 1, 2 or 3 » does (EDITOR_PROTOCOL.md):
+   TRACK (27) selects the track (0-based), PRESET (8) <engine SAMPLE> 0 if the track is on another engine (resets its sound),
+   then SET (3) scope 0, P_E0 (the SAMPLE engine's SET parameter) = the « USRn » value, found by name with DESC (5). */
+function choisirDans(question, choix) {                                         /* choix: [[label, small, value]] -> value, or 0 */
+  return new Promise((ok) => {
+    const box = $("sChoix"); box.replaceChildren();
+    const q = document.createElement("span"); q.className = "q"; q.textContent = question; box.append(q);
+    const fini = (n) => { box.classList.remove("vu"); box.replaceChildren(); ok(n); };
+    for (const [t, s, v] of choix) {
+      const b = document.createElement("button"); b.innerHTML = `${t}${s ? `<small>${s}</small>` : ""}`;
+      b.onclick = () => fini(v); box.append(b);
+    }
+    const non = document.createElement("button"); non.className = "non"; non.textContent = "Plus tard"; non.onclick = () => fini(0); box.append(non);
+    box.classList.add("vu");
+  });
+}
+async function usrVersPiste(n) {
+  if (!SX.ok || !fmOut()) { log(`FM-1 injoignable${SX.ok ? "" : " (SysEx refusé dans Chrome)"}`); return; }
+  if (USR.envoi) { log("Un envoi vers le FM-1 est en cours : attends la fin"); return; }
+  if (!n) {
+    const r = await infoFm1(); if (!r) { log("Le FM-1 ne répond pas (éditeur web SLOOP fermé ?)"); return; }
+    n = await choisirDans("Quel sample faire jouer ?", lireInfo(r).map((e, i) => [`USR${i + 1}`, decrire(e), i + 1]));
+    if (!n) return;
+  }
+  const t = await choisirDans(`USR${n} → quelle piste du FM-1 ? (son actuel de la piste remplacé)`,
+    [1, 2, 3].map((p) => [`Piste ${p}`, NOM_P[p - 1] === `Piste ${p}` ? "" : NOM_P[p - 1], p]));
+  if (!t) return;
+  try {
+    if (!EC.info) await ecranInfo();
+    const eng = EC.info?.engines.indexOf("SAMPLE") ?? -1, pe0 = EC.info?.pe0;
+    if (eng < 0 || pe0 == null) { log("Le FM-1 ne donne pas son moteur SAMPLE (SLOOP à jour ?) : rien changé"); return; }
+    const tr = await sx(27, [t - 1], 800);
+    if (!tr) { log(`Piste ${t} : le FM-1 ne répond pas`); return; }
+    if (tr[2 + (t - 1) * 5] !== eng) {
+      const p = await sx(8, [eng, 0], 1500);
+      if (!p) { log(`Piste ${t} : le FM-1 refuse le moteur SAMPLE`); return; }
+    }
+    const d = await sx(5, [0, pe0], 800);                                       /* DESC of SET on SAMPLE: min, then value names */
+    let val = 7 + n;                                                             /* PIANO…PERC = 0…7, USR1 = 8 (if DESC is lost) */
+    if (d) { const min = v14(d, 3), [, i] = chaines(d, 9, 2), noms = chaines(d, i, 64)[0], k = noms.indexOf("USR" + n); if (k >= 0) val = min + k; }
+    const w = val + 8192, s = await sx(3, [0, pe0, w & 0x7F, w >> 7], 800);
+    if (!s || v14(s, 2) !== val) { log(`Piste ${t} : SET = USR${n} non confirmé par le FM-1, vérifie sur le FM-1 (EDIT, KNOB 1)`); return; }
+    EC.desc = {}; ecranPistes();
+    log(`Piste ${t} du FM-1 : moteur SAMPLE, SET = USR${n}. Joue-la (do4 = hauteur d'origine)`);
+  } catch (e) { log("Réglage de la piste interrompu : " + e.message); }
+}
+$("sPiste").onclick = () => usrVersPiste(0);
 /* a finger or the mouse plays on pointerdown (no wait); a click made by a learned MIDI control (detail 0) plays too */
 $("sPads").addEventListener("pointerdown", (e) => {
   const b = e.target.closest(".spad"); if (!b || ML.on) return;
