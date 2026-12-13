@@ -1,5 +1,11 @@
 # Suivi — Studio FM-1
 
+## 2026-12-13 — Sampleur : un fichier par pad (Parcourir)
+- Bouton 📂 (Parcourir) sous chaque pad, à côté de ●, ✕ et →FM : ouvre le sélecteur de fichiers de l'appareil et charge le son choisi sur ce pad (wav, mp3, ogg, m4a, flac… selon ce que le navigateur décode).
+- Demande avant d'écraser un pad rempli. Plus de 20 s : coupé à 20 s (la page le dit). Le nom du fichier s'affiche sur le pad et sert de nom d'emplacement avec « →FM » (8 lettres, ~7,4 s gardées dans le FM-1).
+- Gardé dans le navigateur comme un enregistrement (revient au rechargement). Pant Hoot et Rock inchangés.
+- Testé dans le navigateur du PC (WAV chargé sur le pad 6, lecture, gardé après rechargement, Pant Hoot à côté). Pas encore sur la tablette.
+
 ## 2026-12-13 — Pant Hoot dans le Sampleur
 - Les 4 phases du Pant Hoot (Drive, dossier « samples » : 1-introduction, 2-montee, 3-climax, 4-descente ; WAV mono 22050 Hz) sont dans `sons/pant-hoot/`.
 - Bouton « Pant Hoot » (bande Sampleur) : les charge sur les pads 1 à 4 (INTRO 7,2 s, MONTEE 6,3 s, CLIMAX 4,6 s, DESCENTE 2,3 s), demande avant d'écraser un pad déjà rempli, et les garde dans le navigateur comme un enregistrement. Le nom s'affiche sur le pad et sert de nom d'emplacement sur le FM-1 avec « →FM » (l'intro tient juste : limite ~7,4 s).
