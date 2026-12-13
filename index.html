@@ -131,6 +131,20 @@
   #sNiv { width:80px; height:10px; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#06090d; }
   #sEtat { font:11px ui-monospace, Consolas, monospace; color:#8fb8e0; }
   #sEtat.mal { color:#e05252; }
+  /* Mixeur: one sample played (cut, loop, pitch, filter) and mixed with the FM-1 and the pads, the mix recorded to a WAV file */
+  #mixeur { display:none; flex:none; flex-direction:column; gap:8px; padding:8px 14px; background:#140c20; border-bottom:1px solid #4a2a6b; }
+  body.sampleur.mixeur #mixeur { display:flex; }
+  #mixeur .rang { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
+  #mixeur .titre { font-weight:700; color:#c58bff; letter-spacing:.02em; }
+  #mixeur select { background:#0f1318; color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:4px; max-width:200px; }
+  #mixeur input[type=range] { width:100px; accent-color:#c58bff; }
+  #mixeur .val { font:12px ui-monospace, Consolas, monospace; color:#e3c8ff; min-width:52px; display:inline-block; }
+  #mxOnde { width:100%; height:90px; border:1px solid #4a2a6b; border-radius:8px; background:#0a0612; touch-action:none; cursor:col-resize; }
+  #mixeur button.plain.on, button#mxBtn.on { background:#c58bff; color:#160d1c; border-color:#c58bff; font-weight:700; }
+  #mixeur #mxRec.on { background:#e05252; color:#fff; border-color:#e05252; animation:clignote2 .8s steps(2) infinite; }
+  #mxTemps { font:12px ui-monospace, Consolas, monospace; color:#ffb3b3; }
+  #mxNiv { width:90px; height:10px; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#06090d; }
+  #mxNiv i { display:block; height:100%; width:0; background:linear-gradient(90deg, #2fae6a, #e8c547 70%, #e05252); }
   #sNiv i { display:block; height:100%; width:0; background:linear-gradient(90deg, #2fae6a, #e8c547 70%, #e05252); }
   #sPads { display:grid; grid-template-columns:repeat(8, minmax(64px, 1fr)); gap:8px; width:100%; }
   #sPads .slot { display:flex; flex-direction:column; gap:4px; }
@@ -182,7 +196,7 @@
   .seg { background:linear-gradient(180deg, #232934, #171b22); }
   .seg button { transition:background .2s, color .2s; }
   .seg button.on { background:linear-gradient(90deg, #ffcf4a, #ff9a3c, #ff6fa8, #ffcf4a); background-size:200% 100%; animation:chatoie 6s linear infinite; color:#1a1206; text-shadow:0 1px 0 rgba(255,255,255,.35); box-shadow:inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,0,0,.2); }
-  button#aaronBtn.on, button#sampBtn.on { background:linear-gradient(90deg, #ffcf4a, #ff6fa8, #b07bff, #ffcf4a); background-size:200% 100%; animation:chatoie 6s linear infinite; color:#160d1c; border-color:transparent; }
+  button#aaronBtn.on, button#sampBtn.on, button#mxBtn.on { background:linear-gradient(90deg, #ffcf4a, #ff6fa8, #b07bff, #ffcf4a); background-size:200% 100%; animation:chatoie 6s linear infinite; color:#160d1c; border-color:transparent; }
   #aaron { background:linear-gradient(180deg, rgba(40,30,10,.85), rgba(22,17,7,.85)); box-shadow:inset 0 1px 0 rgba(255,220,140,.08), 0 6px 16px rgba(0,0,0,.35); }
   #sampleur { background:linear-gradient(180deg, rgba(16,30,50,.88), rgba(10,18,30,.88)); box-shadow:inset 0 1px 0 rgba(140,200,255,.08), 0 6px 16px rgba(0,0,0,.35); }
   #aaron .bloc { box-shadow:0 4px 14px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
@@ -287,6 +301,7 @@
   <div class="bloc modes"><span class="btitre">Modes</span>
   <button class="plain" id="aaronBtn" title="affiche ou cache la grille du Studio FM-1 (touche A) : cachée, les appareils et les scopes ont plus de place">Grille</button>
   <button class="plain" id="sampBtn" title="enregistre le son du FM-1 sur 8 pads et le rejoue ici">Sampleur</button>
+  <button class="plain" id="mxBtn" title="joue un sample (découpe, boucle, hauteur, filtre), le mixe avec le FM-1 et les pads, et enregistre le mix dans un fichier WAV">Mixeur</button>
   <button class="plain" id="visuBtn" title="oscilloscope, spectre et spectrogramme du son du FM-1, sous les appareils">Scopes</button>
   <button class="plain" id="mlBtn" title="clic ici, puis sur un bouton de la page, puis appuie sur un bouton ou un pad du contrôleur">Apprendre MIDI</button>
   </div>
@@ -346,6 +361,30 @@
   <div id="sMsg"></div>
   <div id="sChoix"></div>
   <div id="sPads"></div>
+</section>
+
+<section id="mixeur">
+  <div class="rang">
+    <span class="titre">Mixeur</span>
+    <span class="grp"><span class="l">Sample</span><select id="mxPad" title="le pad du Sampleur joué ici"></select></span>
+    <button class="plain" id="mxJouer" title="jouer / arrêter la partie choisie du sample">▶ Jouer</button>
+    <button class="plain" id="mxBoucle" title="la partie choisie tourne en boucle">Boucle</button>
+    <button class="plain" id="mxTout" title="reprendre le sample en entier (début et fin)">Tout le sample</button>
+    <span class="grp"><span class="l">Hauteur</span><input type="range" id="mxHaut" min="-24" max="24" step="1" title="en demi-tons ; la vitesse change avec (comme une bande)"><span class="val" id="mxHautV"></span></span>
+    <span class="grp"><span class="l">Filtre</span><select id="mxFType"><option value="">aucun</option><option value="lowpass">passe-bas</option><option value="highpass">passe-haut</option><option value="bandpass">passe-bande</option></select>
+      <input type="range" id="mxFreq" min="0" max="1" step="0.001" title="fréquence de coupure"><span class="val" id="mxFreqV"></span>
+      <input type="range" id="mxQ" min="0" max="1" step="0.01" title="résonance" style="width:70px"></span>
+  </div>
+  <canvas id="mxOnde" title="glisser près du début ou de la fin pour découper ; la barre blanche suit la lecture"></canvas>
+  <div class="rang">
+    <span class="grp"><span class="l">Sample</span><input type="range" id="mxVS" min="0" max="1.5" step="0.01" title="volume du sample (écoute et fichier)"></span>
+    <span class="grp"><span class="l">Pads</span><input type="range" id="mxVP" min="0" max="1.5" step="0.01" title="volume des pads du Sampleur (écoute et fichier)"></span>
+    <span class="grp"><span class="l">FM-1</span><input type="range" id="mxVF" min="0" max="1.5" step="0.01" title="volume du FM-1 dans le fichier (entrée du Sampleur)"></span>
+    <button class="plain" id="mxEcoute" title="faire aussi sortir le FM-1 par la page (inutile si on l'entend déjà par son haut-parleur ; léger retard)">Écouter le FM-1 ici</button>
+    <span class="grp"><span class="l">Calage</span><input type="range" id="mxCale" min="0" max="300" step="5" style="width:80px" title="retarde le sample et les pads dans le fichier pour qu'ils tombent en même temps que le FM-1, qui arrive en retard par l'USB"><span class="val" id="mxCaleV"></span></span>
+    <button class="plain" id="mxRec" title="enregistrer le mix (sample + pads + FM-1) ; un 2e appui arrête et télécharge le fichier WAV">● Enregistrer le mix</button>
+    <span id="mxNiv" title="niveau du mix"><i></i></span><span id="mxTemps"></span>
+  </div>
 </section>
 
 
@@ -1536,7 +1575,7 @@ function renderS() {
   box.querySelectorAll(".enr").forEach((b, k) => b.classList.toggle("on", SM.rec === k));
   $("sVol").value = SM.vol; $("sAgc").classList.toggle("on", SM.agc);
   $("sampBtn").classList.toggle("on", SM.on); document.body.classList.toggle("sampleur", SM.on);
-  marquerLies();
+  marquerLies(); mxListe();
 }
 async function sListe() {
   const devs = await sEntrees();
@@ -1565,7 +1604,7 @@ async function sEntree(dev, choix) {                                           /
   if (SM.src) SM.src.disconnect();
   SM.stream = await sOuvrir(dev, SM.agc);                                      /* raw sound by default; "Gain auto" for a quiet microphone */
   const t = SM.stream.getAudioTracks()[0];
-  SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc); if (VI.an) SM.src.connect(VI.an);
+  SM.src = SM.ctx.createMediaStreamSource(SM.stream); SM.src.connect(SM.proc); if (VI.an) SM.src.connect(VI.an); mxBrancher();
   const id = t && t.getSettings().deviceId;
   /* remember it only if picked by hand, or if it is the remembered one: a stand-in opened while the chosen input is away
      (headset off, FM-1 unplugged) must not replace it, so the chosen one is taken back as soon as it returns */
@@ -1888,8 +1927,191 @@ setInterval(() => {
   if (!(SM.on || VI.on) || !SM.ctx || SM.repr || /NotAllowed/.test(SM.err || "")) return;
   sEntrees().then(() => { const r = sAReprendre(); if (r) sReprise(r); }).catch(() => {});
 }, 3000);
-$("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); };
+$("sVol").oninput = () => { SM.vol = +$("sVol").value; if (SM.sortie) SM.sortie.gain.value = SM.vol; sStore(); $("mxVP").value = SM.vol; };
 $("sampBtn").onclick = () => setSampleur(!SM.on);
+/* ================= Mixeur: a pad's sample played with its own cut (start / end dragged on the waveform), loop, pitch (in
+   semitones, the speed changes with it, like a tape) and filter, mixed with the FM-1 (the Sampleur's input) and the pads.
+   « ● Enregistrer le mix » records that mix and downloads it as a 16-bit stereo WAV (20 min at most).
+   Graph: sample -> [filter] -> gS -> speakers + cale ; pads (SM.sortie) -> cale ; cale (delay) -> bus ;
+          FM-1 input (SM.src) -> gF -> bus (+ speakers with « Écouter le FM-1 ici ») ; bus -> recorder (silent).
+   The FM-1 reaches the page a little late (USB input): « Calage » delays the sample and the pads in the file to match. ================= */
+var MX = null;                                                                 /* var: renderS may run before this line */
+MX = Object.assign({ on: false, n: null, src: null, pos: 0, tPrec: 0, enr: false, blocs: null, len: 0, niv: 0, pics: null, glisse: null,
+  pad: 0, boucle: true, haut: 0, ftype: "", freq: 0.7, q: 0.1, vs: 1, vf: 1, ecoute: false, cale: 0, coupes: {} },
+  JSON.parse(localStorage.getItem("fm1mixeur") || "{}"), { on: false, n: null, src: null, enr: false });
+const MX_MAX = 20 * 60;                                                        /* seconds recorded at most (memory) */
+function mxStore() {
+  const { pad, boucle, haut, ftype, freq, q, vs, vf, ecoute, cale, coupes } = MX;
+  localStorage.setItem("fm1mixeur", JSON.stringify({ pad, boucle, haut, ftype, freq, q, vs, vf, ecoute, cale, coupes }));
+}
+const mxBuf = () => SM.bufs[MX.pad];
+const mxCoupe = () => { const c = MX.coupes[MX.pad]; return c && c.b > c.a ? c : { a: 0, b: 1 }; };
+const mxHz = () => 20 * Math.pow(1000, MX.freq);                               /* 20 Hz .. 20 kHz */
+function mxInit() {
+  if (MX.n || !SM.ctx) return;
+  const c = SM.ctx, n = MX.n = {};
+  n.filtre = c.createBiquadFilter(); n.gS = c.createGain(); n.filtre.connect(n.gS);
+  n.cale = c.createDelay(1); n.bus = c.createGain(); n.gF = c.createGain(); n.ecoute = c.createGain();
+  n.gS.connect(c.destination); n.gS.connect(n.cale); SM.sortie.connect(n.cale); n.cale.connect(n.bus);
+  n.gF.connect(n.bus); n.gF.connect(n.ecoute); n.ecoute.connect(c.destination);
+  n.rec = c.createScriptProcessor(4096, 2, 2);
+  const muet = c.createGain(); muet.gain.value = 0; n.bus.connect(n.rec); n.rec.connect(muet); muet.connect(c.destination);
+  n.rec.onaudioprocess = (e) => {
+    const g = e.inputBuffer.getChannelData(0), d = e.inputBuffer.getChannelData(1), L = g.length;
+    let m = 0; for (let i = 0; i < L; i += 4) m = Math.max(m, Math.abs(g[i]), Math.abs(d[i]));
+    MX.niv = Math.max(m, MX.niv * 0.85);
+    if (!MX.enr) return;
+    const out = new Int16Array(L * 2);
+    for (let i = 0; i < L; i++) { out[2 * i] = Math.max(-1, Math.min(1, g[i])) * 32767; out[2 * i + 1] = Math.max(-1, Math.min(1, d[i])) * 32767; }
+    MX.blocs.push(out); MX.len += L;
+    if (MX.len > MX_MAX * c.sampleRate) { mxFinEnr(); log(`Mixeur : ${MX_MAX / 60} min atteintes, enregistrement arrêté`); }
+  };
+  mxBrancher(); mxAppliquer();
+}
+function mxBrancher() { if (MX && MX.n && SM.src) SM.src.connect(MX.n.gF); }  /* called each time the Sampleur's input is (re)opened */
+function mxRoute(src) {
+  src.disconnect(); src.connect(MX.ftype ? MX.n.filtre : MX.n.gS);
+}
+function mxAppliquer() {
+  $("mxHaut").value = MX.haut; $("mxHautV").textContent = (MX.haut > 0 ? "+" : "") + MX.haut + " ×" + Math.pow(2, MX.haut / 12).toFixed(2);
+  $("mxFType").value = MX.ftype; $("mxFreq").value = MX.freq; $("mxQ").value = MX.q;
+  const hz = mxHz(); $("mxFreqV").textContent = MX.ftype ? (hz >= 1000 ? (hz / 1000).toFixed(1) + " kHz" : Math.round(hz) + " Hz") : "";
+  $("mxFreq").disabled = $("mxQ").disabled = !MX.ftype;
+  $("mxVS").value = MX.vs; $("mxVF").value = MX.vf; $("mxVP").value = SM.vol; $("mxCale").value = MX.cale; $("mxCaleV").textContent = MX.cale + " ms";
+  $("mxBoucle").classList.toggle("on", MX.boucle); $("mxEcoute").classList.toggle("on", MX.ecoute);
+  $("mxJouer").textContent = MX.src ? "■ Stop" : "▶ Jouer"; $("mxJouer").classList.toggle("on", !!MX.src);
+  $("mxRec").classList.toggle("on", MX.enr); $("mxRec").textContent = MX.enr ? "■ Arrêter et télécharger" : "● Enregistrer le mix";
+  const n = MX.n; if (!n) return;
+  const t = SM.ctx.currentTime;
+  if (MX.ftype) {
+    n.filtre.type = MX.ftype; n.filtre.frequency.setTargetAtTime(mxHz(), t, 0.01);
+    n.filtre.Q.value = MX.ftype === "bandpass" ? 0.5 + MX.q * 19.5 : MX.q * 20;   /* band: width ; low / high: resonance in dB */
+  }
+  n.gS.gain.setTargetAtTime(MX.vs, t, 0.01); n.gF.gain.setTargetAtTime(MX.vf, t, 0.01);
+  n.ecoute.gain.setTargetAtTime(MX.ecoute ? 1 : 0, t, 0.01); n.cale.delayTime.setTargetAtTime(MX.cale / 1000, t, 0.01);
+  if (MX.src) {
+    const s = MX.src, d = s.buffer.duration, { a, b } = mxCoupe();
+    s.playbackRate.value = Math.pow(2, MX.haut / 12); s.loopStart = a * d; s.loopEnd = b * d;
+  }
+}
+function mxListe() {
+  if (!MX) return;
+  const sel = $("mxPad"), avant = sel.value;
+  sel.replaceChildren(...SM.bufs.map((b, k) => new Option(`Pad ${k + 1}${b ? (SM.noms[k] ? " · " + SM.noms[k] : "") + " · " + b.duration.toFixed(1) + " s" : " (vide)"}`, k)));
+  sel.value = MX.pad; if (String(MX.pad) !== avant) MX.pics = null;
+  MX.pics = null; mxDessiner();
+}
+function mxArreter() { if (MX.src) { const s = MX.src; MX.src = null; s.onended = null; try { s.stop(); } catch {} } mxAppliquer(); }
+function mxJouer(depuis) {
+  mxInit(); if (!MX.n) { log("Mixeur : ouvre d'abord le Sampleur"); return; }
+  const buf = mxBuf(); if (!buf) { log(`Mixeur : le pad ${MX.pad + 1} est vide (● ou 📂 dans le Sampleur)`); return; }
+  if (SM.ctx.state === "suspended") SM.ctx.resume();
+  if (MX.src) { const s = MX.src; MX.src = null; s.onended = null; try { s.stop(); } catch {} }
+  const d = buf.duration, { a, b } = mxCoupe(), s = SM.ctx.createBufferSource();
+  s.buffer = buf; s.loop = MX.boucle; s.loopStart = a * d; s.loopEnd = b * d; s.playbackRate.value = Math.pow(2, MX.haut / 12);
+  mxRoute(s);
+  const p = depuis !== undefined && depuis >= a * d && depuis < b * d ? depuis : a * d;
+  if (MX.boucle) s.start(0, p); else s.start(0, p, b * d - p);
+  s.onended = () => { if (MX.src === s) { MX.src = null; mxAppliquer(); } };
+  MX.src = s; MX.pos = p; MX.tPrec = SM.ctx.currentTime; mxAppliquer();
+}
+/* the waveform, the cut (outside dimmed, two handles) and the playhead */
+function mxDessiner() {
+  const cv = $("mxOnde"), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  const r = devicePixelRatio || 1; if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); MX.pics = null; }
+  const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+  const buf = mxBuf();
+  if (!buf) { g.fillStyle = "#8a7aa0"; g.font = "13px system-ui"; g.fillText(`Pad ${MX.pad + 1} vide : enregistre (●) ou charge (📂) un son dans le Sampleur`, 10, h / 2 + 4); return; }
+  if (!MX.pics || MX.pics.buf !== buf || MX.pics.w !== w) {
+    const d = buf.getChannelData(0), d2 = buf.numberOfChannels > 1 ? buf.getChannelData(1) : d, pas = d.length / w, v = new Float32Array(w);
+    for (let x = 0; x < w; x++) { let m = 0; for (let i = Math.floor(x * pas), f = Math.floor((x + 1) * pas); i < f; i++) m = Math.max(m, Math.abs(d[i]), Math.abs(d2[i])); v[x] = m; }
+    MX.pics = { buf, w, v };
+  }
+  const { a, b } = mxCoupe(), xa = a * w, xb = b * w;
+  g.fillStyle = "#c58bff";
+  MX.pics.v.forEach((m, x) => { const hh = Math.max(1, m * (h / 2 - 4)); g.fillRect(x, h / 2 - hh, 1, hh * 2); });
+  g.fillStyle = "rgba(10,6,18,.72)"; g.fillRect(0, 0, xa, h); g.fillRect(xb, 0, w - xb, h);
+  g.fillStyle = "#f5b82e"; g.fillRect(xa - 1, 0, 3, h); g.fillRect(xb - 2, 0, 3, h);
+  g.font = "11px ui-monospace, Consolas, monospace";
+  g.fillText((a * buf.duration).toFixed(2) + " s", Math.min(xa + 4, w - 60), 12);
+  g.fillText((b * buf.duration).toFixed(2) + " s", Math.max(xb - 52, 0), h - 4);
+  if (MX.src) { g.fillStyle = "#fff"; g.fillRect(MX.pos / buf.duration * w, 0, 2, h); }
+}
+function mxBoucleAnim() {
+  if (!MX.on) return;
+  if (MX.src && SM.ctx) {                                                      /* playhead: follows the speed, wraps in the loop */
+    const t = SM.ctx.currentTime, d = MX.src.buffer.duration, { a, b } = mxCoupe();
+    MX.pos += (t - MX.tPrec) * MX.src.playbackRate.value; MX.tPrec = t;
+    if (MX.boucle && MX.pos >= b * d) MX.pos = a * d + (MX.pos - b * d) % Math.max(1e-3, (b - a) * d);
+  }
+  mxDessiner();
+  $("mxNiv").firstChild.style.width = Math.min(100, MX.niv * 100) + "%";
+  if (MX.enr) { const s = MX.len / SM.ctx.sampleRate; $("mxTemps").textContent = `● ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; }
+  requestAnimationFrame(mxBoucleAnim);
+}
+/* the WAV file: RIFF header + the 16-bit stereo blocks as they were recorded */
+function mxWav(blocs, len, sr) {
+  const h = new DataView(new ArrayBuffer(44)), txt = (o, s) => [...s].forEach((ch, i) => h.setUint8(o + i, ch.charCodeAt(0)));
+  txt(0, "RIFF"); h.setUint32(4, 36 + len * 4, true); txt(8, "WAVE"); txt(12, "fmt "); h.setUint32(16, 16, true);
+  h.setUint16(20, 1, true); h.setUint16(22, 2, true); h.setUint32(24, sr, true); h.setUint32(28, sr * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true);
+  txt(36, "data"); h.setUint32(40, len * 4, true);
+  return new Blob([h, ...blocs], { type: "audio/wav" });
+}
+function mxEnregistrer() {
+  if (MX.enr) { mxFinEnr(); return; }
+  mxInit(); if (!MX.n) { log("Mixeur : ouvre d'abord le Sampleur"); return; }
+  if (SM.ctx.state === "suspended") SM.ctx.resume();
+  MX.blocs = []; MX.len = 0; MX.enr = true; mxAppliquer();
+  log(`Mixeur : enregistrement du mix (sample + pads${SM.stream ? " + FM-1" : ", FM-1 absent : pas d'entrée ouverte"}) · ■ pour arrêter et télécharger`);
+}
+function mxFinEnr() {
+  if (!MX.enr) return;
+  MX.enr = false; $("mxTemps").textContent = "";
+  const sr = SM.ctx.sampleRate, len = MX.len, blocs = MX.blocs; MX.blocs = null; mxAppliquer();
+  if (!len) { log("Mixeur : rien enregistré"); return; }
+  const dt = new Date(), z = (x) => String(x).padStart(2, "0");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(mxWav(blocs, len, sr));
+  a.download = `Studio FM-1 - mix ${dt.getFullYear()}-${z(dt.getMonth() + 1)}-${z(dt.getDate())} ${z(dt.getHours())}h${z(dt.getMinutes())}.wav`;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  log(`Mixeur : ${(len / sr).toFixed(1)} s, fichier téléchargé : ${a.download}`);
+}
+function setMixeur(on) {
+  MX.on = on; document.body.classList.toggle("mixeur", on); $("mxBtn").classList.toggle("on", on);
+  if (on) { if (!SM.on) setSampleur(true); mxInit(); mxListe(); mxAppliquer(); requestAnimationFrame(mxBoucleAnim); }
+  else { mxArreter(); if (MX.enr) mxFinEnr(); }
+}
+$("mxBtn").onclick = () => setMixeur(!MX.on);
+$("mxPad").onchange = () => { mxArreter(); MX.pad = +$("mxPad").value; MX.pics = null; mxStore(); mxDessiner(); };
+$("mxJouer").onclick = () => (MX.src ? mxArreter() : mxJouer());
+$("mxBoucle").onclick = () => { MX.boucle = !MX.boucle; mxStore(); if (MX.src) mxJouer(MX.pos); else mxAppliquer(); };
+$("mxTout").onclick = () => { delete MX.coupes[MX.pad]; mxStore(); mxAppliquer(); if (MX.src && !MX.boucle) mxJouer(MX.pos); };
+$("mxHaut").oninput = () => { MX.haut = +$("mxHaut").value; mxStore(); mxAppliquer(); };
+$("mxFType").onchange = () => { MX.ftype = $("mxFType").value; mxStore(); mxAppliquer(); if (MX.src) mxRoute(MX.src); };
+$("mxFreq").oninput = () => { MX.freq = +$("mxFreq").value; mxStore(); mxAppliquer(); };
+$("mxQ").oninput = () => { MX.q = +$("mxQ").value; mxStore(); mxAppliquer(); };
+$("mxVS").oninput = () => { MX.vs = +$("mxVS").value; mxStore(); mxAppliquer(); };
+$("mxVF").oninput = () => { MX.vf = +$("mxVF").value; mxStore(); mxAppliquer(); };
+$("mxVP").oninput = () => { $("sVol").value = $("mxVP").value; $("sVol").oninput(); };
+$("mxCale").oninput = () => { MX.cale = +$("mxCale").value; mxStore(); mxAppliquer(); };
+$("mxEcoute").onclick = () => { MX.ecoute = !MX.ecoute; mxStore(); mxAppliquer(); };
+$("mxRec").onclick = mxEnregistrer;
+/* cut: a finger or the mouse moves the nearest handle (start or end) */
+$("mxOnde").addEventListener("pointerdown", (e) => {
+  if (!mxBuf()) return;
+  const r = e.currentTarget.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, { a, b } = mxCoupe();
+  MX.glisse = Math.abs(f - a) <= Math.abs(f - b) ? "a" : "b"; e.currentTarget.setPointerCapture(e.pointerId); mxGlisser(e);
+});
+$("mxOnde").addEventListener("pointermove", (e) => { if (MX.glisse) mxGlisser(e); });
+$("mxOnde").addEventListener("pointerup", () => {
+  if (!MX.glisse) return; MX.glisse = null; mxStore();
+  if (MX.src && !MX.boucle) mxJouer();
+});
+function mxGlisser(e) {
+  const r = $("mxOnde").getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), c = { ...mxCoupe() }, ecart = 0.005;
+  if (MX.glisse === "a") c.a = Math.min(f, c.b - ecart); else c.b = Math.max(f, c.a + ecart);
+  MX.coupes[MX.pad] = c; mxAppliquer();
+}
+
 /* ================= Scopes: the FM-1's sound (the sampler's input, same choice) drawn under the devices:
    oscilloscope (triggered on a rising zero), spectrum (log bands, peaks that fall), spectrogram (scrolling) ===== */
 const VI = { on: false, an: null, raf: 0, pics: [], t: null, f: null };
